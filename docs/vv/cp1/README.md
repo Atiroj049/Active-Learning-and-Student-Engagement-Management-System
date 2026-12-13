@@ -8,7 +8,7 @@
 | [review-received.md](review-received.md) | ข้อบกพร่องที่ทีม T06 พบใน SRS ของทีมเรา และการแก้ทีละข้อ |
 | SRS ฉบับแก้ | [`docs/srs/SRS-T07.docx`](../../srs/SRS-T07.docx) และ [`.pdf`](../../srs/SRS-T07.pdf) ฉบับ 1.1 · tag [`srs-v1.1`](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/tree/srs-v1.1) |
 
-- issue ที่ทีมผู้ตรวจเปิดให้ (ลิงก์): [T07 Issue #6](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/issues/6) (ฉบับแรก [Issue #5](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/issues/5))
+- issue ที่ทีมผู้ตรวจเปิดให้ (ลิงก์): [T07 Issue #6](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/issues/6) 
 - issue ที่ทีมเราเปิดให้ทีมที่เราตรวจ (ลิงก์): [T08 Issue #6](https://github.com/Pichirakorn/P6/issues/6)
 
 ## 2. ผู้รับผิดชอบรายส่วน
