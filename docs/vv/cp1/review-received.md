@@ -3,7 +3,7 @@
 ## 1. ข้อมูลการตรวจที่ได้รับ
 
 - **ทีมผู้ตรวจ:** T06
-- **รายงานวันที่ 11 ธันวาคม 2569:** [Issue #6](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/issues/6) (ฉบับแรก [Issue #5](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/issues/5) T06 ปิดแล้วส่งใหม่เป็น #6; คำอธิบาย G-01 ยึดตาม G-11 ใน #5)
+- **รายงานวันที่ 11 ธันวาคม 2569:** [Issue #6](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/issues/6) 
 - **SRS ที่ถูกตรวจ:** ฉบับ 1.0 วันที่ 6 ธันวาคม 2569; baseline คือ [srs-v1.0](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/tree/srs-v1.0) (commit [495d269](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/commit/495d269e1d80b1a57dbc0c76de82080003463d17)) ตรวจในคาบ ENGSE601 ครั้งที่ 3 วันที่ 8 ธันวาคม 2569
 - **ฉบับแก้ 1.1 วันที่ 12 ธันวาคม 2569:** [Word](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/blob/srs-v1.1/docs/srs/SRS-T07.docx) · [PDF](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/blob/srs-v1.1/docs/srs/SRS-T07.pdf) (commit [7f44549](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/commit/7f44549e280211afaf1b45e0860df57a8764672d) จาก [PR #26](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/pull/26) ที่ปิด issue #7–#25; tag [srs-v1.1](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/tree/srs-v1.1) วันที่ 12 ธันวาคม 2569 ณ commit `7f44549`)
 - **ผลสรุปของ T06:** ยอมรับเมื่อแก้แล้วตรวจยืนยัน
