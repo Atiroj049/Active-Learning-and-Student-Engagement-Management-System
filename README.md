@@ -16,7 +16,7 @@
 
 ## บทบาทของฉัน
 
-ทำโครงงานคนเดียว: เขียน SRS และ SDD (แผนภาพ C4) ออกแบบ wireframe และ prototype ใน Figma และพัฒนาต้นแบบ Next.js + Express + PostgreSQL
+ทำโครงงานคนเดียว: เขียน SRS และ SDD (แผนภาพ C4) ออกแบบ wireframe และ prototype ใน Figma และพัฒนาต้นแบบ Next.js + Express + PostgreSQL โดยใช้ผู้ช่วยเขียนโค้ด AI
 
 ## 1. ภาพรวมโครงงาน
 
