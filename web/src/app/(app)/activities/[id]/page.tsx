@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { ETicket } from "@/components/eticket";
+import { eticketEnabled } from "@/lib/utils";
 import { api, formatDayLong, isFull, type Activity, type Reference, type Ticket } from "@/lib/api";
 
 // FR02.03–FR02.05, FR02.07: the API names the reason; each gets its own message (wireframe 02)
@@ -31,7 +32,7 @@ export default function ActivityDetailPage() {
 
   const load = () => api<Activity>(`/activities/${id}`).then((r) => {
     setActivity(r.ok ? r.data : null);
-    if (r.ok && r.data.registered) api<Ticket>(`/activities/${id}/ticket`).then((t) => t.ok && setTicket(t.data));
+    if (eticketEnabled && r.ok && r.data.registered) api<Ticket>(`/activities/${id}/ticket`).then((t) => t.ok && setTicket(t.data));
   });
   useEffect(() => {
     load();

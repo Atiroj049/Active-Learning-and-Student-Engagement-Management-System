@@ -25,5 +25,8 @@ const maxMb = Number(process.env.EVIDENCE_MAX_MB ?? 20); // CR-18
 if (!(maxMb > 0)) throw new Error('EVIDENCE_MAX_MB must be a number above 0');
 
 const port = Number(process.env.PORT ?? 3005);
-createApp({ db, accountSource, jwtSecret, webOrigin: required('WEB_ORIGIN'), filesDir: required('FILES_DIR'), evidenceMaxBytes: maxMb * 1024 * 1024 })
+createApp({
+  db, accountSource, jwtSecret, webOrigin: required('WEB_ORIGIN'), filesDir: required('FILES_DIR'),
+  evidenceMaxBytes: maxMb * 1024 * 1024, eticket: process.env.ENABLE_ETICKET === 'true',
+})
   .listen(port, () => console.log(`P5 API on http://localhost:${port}`));

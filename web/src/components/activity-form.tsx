@@ -17,23 +17,26 @@ type Form = {
   name: string; goal: string; activityType: string; location: string;
   needsApproval: boolean; approvalRef: string; unitActivityCode: string;
   countsHours: boolean; hoursCriteriaSource: string; capacity: string; registrationOpen: boolean;
-  days: { day: string; startsAt: string; endsAt: string; maxHours: string }[];
+  days: { key: number; day: string; startsAt: string; endsAt: string; maxHours: string }[];
   plos: string[]; courseCode: string; clos: string[];
 };
+
+let lastKey = 0;
+const newDay = () => ({ key: ++lastKey, day: "", startsAt: "09:00", endsAt: "16:00", maxHours: "" });
 
 const EMPTY: Form = {
   name: "", goal: "", activityType: "", location: "", needsApproval: true, approvalRef: "", unitActivityCode: "",
   countsHours: true, hoursCriteriaSource: "ประกาศ มทร.ล้านนา เรื่อง การออกใบรับรองเข้าร่วมกิจกรรมเสริมหลักสูตร พ.ศ. 2567 ข้อ 8",
-  capacity: "", registrationOpen: false, days: [{ day: "", startsAt: "09:00", endsAt: "16:00", maxHours: "" }],
+  capacity: "", registrationOpen: false, days: [newDay()],
   plos: [], courseCode: "", clos: [],
 };
 
 const LABELS: Record<string, string> = {
   name: "ชื่อกิจกรรม", goal: "เป้าหมาย", activityType: "ประเภทกิจกรรม", location: "สถานที่",
   needsApproval: "การขออนุมัติ", approvalRef: "เลขอ้างอิงการอนุมัติ", unitActivityCode: "รหัสกิจกรรมของหน่วยงาน",
-  hoursCriteriaSource: "แหล่งอ้างอิงเกณฑ์ชั่วโมง", capacity: "จำนวนรับสูงสุด", days: "วันกิจกรรม", outcomes: "ผลลัพธ์การเรียนรู้",
+  hoursCriteriaSource: "แหล่งอ้างอิงเกณฑ์ชั่วโมง", countsHours: "การนับชั่วโมง", capacity: "จำนวนรับสูงสุด", days: "วันกิจกรรม", outcomes: "ผลลัพธ์การเรียนรู้",
 };
-const DAY_FIELDS: Record<string, string> = { day: "วันที่", endsAt: "เวลา", maxHours: "ชั่วโมงสูงสุดต่อวัน" };
+const DAY_FIELDS: Record<string, string> = { day: "วันที่", startsAt: "เวลาเริ่ม", endsAt: "เวลาสิ้นสุด", maxHours: "ชั่วโมงสูงสุดต่อวัน" };
 const fieldId = (key: string) => `f-${key.replaceAll(".", "-")}`;
 const labelOf = (key: string) => {
   const m = key.match(/^days\.(\d+)\.(\w+)$/);
@@ -51,7 +54,7 @@ function fromActivity(a: Activity): Form {
     needsApproval: a.needsApproval, approvalRef: a.approvalRef ?? "", unitActivityCode: a.unitActivityCode ?? "",
     countsHours: a.countsHours, hoursCriteriaSource: a.hoursCriteriaSource ?? EMPTY.hoursCriteriaSource,
     capacity: a.capacity?.toString() ?? "", registrationOpen: a.registrationOpen,
-    days: a.days.map((d: ActivityDay) => ({ ...d, maxHours: d.maxHours?.toString() ?? "" })),
+    days: a.days.map((d: ActivityDay) => ({ ...d, key: ++lastKey, maxHours: d.maxHours?.toString() ?? "" })),
     plos: a.outcomes.filter((o) => o.kind === "PLO").map((o) => o.code),
     courseCode: clo[0]?.courseCode ?? "", clos: clo.map((o) => o.code),
   };
@@ -64,16 +67,18 @@ export function ActivityForm({ id }: { id?: string }) {
   const [ref, setRef] = useState<Reference | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
+  const [savedId, setSavedId] = useState(id); // set once a new activity is created, so a retry updates it instead of creating another
   const [saving, setSaving] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
+    api<Reference>("/reference").then((r) => { if (!r.ok) throw new Error(); setRef(r.data); })
+      .catch(() => setSummary("โหลดประเภทกิจกรรมและ PLO/CLO ไม่สำเร็จ กรุณารีเฟรชหน้านี้"));
     if (id) api<Activity>(`/activities/${id}`).then((r) => {
       if (!r.ok) return setSummary("ไม่พบกิจกรรม");
       setForm(fromActivity(r.data));
       setInitialOpen(r.data.registrationOpen);
-    });
+    }).catch(() => setSummary("โหลดกิจกรรมไม่สำเร็จ กรุณารีเฟรชหน้านี้"));
   }, [id]);
 
   if (!form) return <p className="text-muted-foreground">{summary || "กำลังโหลด…"}</p>;
@@ -90,28 +95,45 @@ export function ActivityForm({ id }: { id?: string }) {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setSaving(true);
     const f = form!;
+    setErrors({});
+    setSummary("");
+    // A number box holding text such as "4e" reports "", which would be saved as "no limit"
+    if ((document.getElementById(fieldId("capacity")) as HTMLInputElement).validity.badInput) {
+      return fail("บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข", { capacity: "ต้องเป็นตัวเลข หรือเว้นว่างเมื่อไม่จำกัด" });
+    }
+    setSaving(true);
     const body = {
       name: f.name, goal: f.goal, activityType: f.activityType, location: f.location,
       needsApproval: f.needsApproval, approvalRef: f.approvalRef, unitActivityCode: f.unitActivityCode,
       countsHours: f.countsHours, hoursCriteriaSource: f.hoursCriteriaSource,
       capacity: f.capacity.trim() === "" ? null : Number(f.capacity),
-      days: f.days.map((d) => ({ ...d, maxHours: f.countsHours ? Number(d.maxHours) : null })),
+      days: f.days.map(({ day, startsAt, endsAt, maxHours }) => ({ day, startsAt, endsAt, maxHours: f.countsHours ? Number(maxHours) : null })),
       outcomes: [
         ...f.plos.map((code) => ({ kind: "PLO", code })),
         ...f.clos.map((code) => ({ kind: "CLO", code, courseCode: f.courseCode })),
       ],
     };
-    const r = await api<{ id: number; message?: string; errors?: Record<string, string> }>(
-      id ? `/activities/${id}` : "/activities", { method: id ? "PUT" : "POST", body: JSON.stringify(body) });
-    if (r.ok && f.registrationOpen !== initialOpen) {
-      await api(`/activities/${r.data.id}/registration`, { method: "PATCH", body: JSON.stringify({ open: f.registrationOpen }) });
+    try {
+      const r = await api<{ id: number; message?: string; errors?: Record<string, string> }>(
+        savedId ? `/activities/${savedId}` : "/activities", { method: savedId ? "PUT" : "POST", body: JSON.stringify(body) });
+      if (!r.ok) return fail(r.data?.message ?? "บันทึกไม่สำเร็จ", r.data?.errors);
+      setSavedId(String(r.data.id));
+      if (f.registrationOpen !== initialOpen) {
+        const p = await api(`/activities/${r.data.id}/registration`, { method: "PATCH", body: JSON.stringify({ open: f.registrationOpen }) });
+        if (!p.ok) return fail("บันทึกกิจกรรมแล้ว แต่เปลี่ยนสถานะรับลงทะเบียนไม่สำเร็จ กรุณากดบันทึกอีกครั้ง");
+      }
+      router.push("/organizer/activities");
+    } catch {
+      fail("เชื่อมต่อระบบไม่ได้ กรุณาลองบันทึกอีกครั้ง");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    if (r.ok) return router.push("/organizer/activities");
-    setErrors(r.data?.errors ?? {});
-    setSummary(r.data?.message ?? "บันทึกไม่สำเร็จ");
+  }
+
+  function fail(message: string, fields: Record<string, string> = {}) {
+    setErrors(fields);
+    setSummary(message);
     setTimeout(() => summaryRef.current?.focus());
   }
 
@@ -212,14 +234,15 @@ export function ActivityForm({ id }: { id?: string }) {
               </thead>
               <tbody>
                 {form.days.map((d, i) => (
-                  <tr key={i} className="align-top">
+                  <tr key={d.key} className="align-top">
                     <td className="py-2" data-label="วันกิจกรรม">วันที่ {i + 1}</td>
                     <td className="pr-2" data-label="วันที่">
                       <Input type="date" {...err(`days.${i}.day`)} aria-label={`วันที่ ${i + 1} · วันที่`} value={d.day} onChange={(e) => setDay(i, { day: e.target.value })} />
                       {errorText(`days.${i}.day`)}
                     </td>
                     <td className="pr-2" data-label="เวลาเริ่ม">
-                      <Input type="time" aria-label={`วันที่ ${i + 1} · เวลาเริ่ม`} value={d.startsAt} onChange={(e) => setDay(i, { startsAt: e.target.value })} />
+                      <Input type="time" {...err(`days.${i}.startsAt`)} aria-label={`วันที่ ${i + 1} · เวลาเริ่ม`} value={d.startsAt} onChange={(e) => setDay(i, { startsAt: e.target.value })} />
+                      {errorText(`days.${i}.startsAt`)}
                     </td>
                     <td className="pr-2" data-label="เวลาสิ้นสุด">
                       <Input type="time" {...err(`days.${i}.endsAt`)} aria-label={`วันที่ ${i + 1} · เวลาสิ้นสุด`} value={d.endsAt} onChange={(e) => setDay(i, { endsAt: e.target.value })} />
@@ -244,7 +267,7 @@ export function ActivityForm({ id }: { id?: string }) {
             </table>
             <div>
               <Button type="button" variant="outline" size="sm"
-                onClick={() => set({ days: [...form.days, { day: "", startsAt: "09:00", endsAt: "16:00", maxHours: "" }] })}>
+                onClick={() => set({ days: [...form.days, newDay()] })}>
                 + เพิ่มวันกิจกรรม
               </Button>
             </div>

@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, formatDate, formatRange, type Activity, type ActivitySummary, type AttendanceRow, type AttendanceSheet } from "@/lib/api";
-import { cn, selectClass } from "@/lib/utils";
+import { cn, eticketEnabled, selectClass } from "@/lib/utils";
 
 type Draft = { attended: "" | "yes" | "no"; evidence: string; hours: string; reason: string; editing: boolean; errors: Record<string, string>; saving: boolean };
 
@@ -130,7 +130,7 @@ export default function AttendancePage() {
             ))}
           </div>
         </fieldset>
-        {activityId && day && (
+        {eticketEnabled && activityId && day && (
           <Link href={`/organizer/attendance/scan?${new URLSearchParams({ activity: activityId, day })}`} className={buttonVariants()}>สแกน E-ticket</Link>
         )}
       </Card>

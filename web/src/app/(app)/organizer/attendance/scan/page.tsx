@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { notFound, useSearchParams } from "next/navigation";
 import jsQR from "jsqr";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { eticketEnabled } from "@/lib/utils";
 import { api, formatDate, type Activity, type AttendanceSheet, type ScanResult } from "@/lib/api";
 
 type Shown = { tone: "ok" | "warn" | "no"; title: string; text: string; scan?: ScanResult; at: string };
@@ -28,6 +29,11 @@ function signal(ok: boolean) {
 
 // Wireframe 11 / CR-8: camera scan for one activity day; the list check-in stays the fallback.
 export default function ScanPage() {
+  if (!eticketEnabled) notFound();
+  return <Scanner />;
+}
+
+function Scanner() {
   const params = useSearchParams();
   const activityId = params.get("activity") ?? "";
   const day = params.get("day") ?? "";
