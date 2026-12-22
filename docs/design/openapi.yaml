@@ -1,0 +1,2003 @@
+# สเปก API ของระบบ P5 กิจกรรมและการมีส่วนร่วมของนักศึกษา · ทีม T07 · รายวิชา ENGSE601 ภาค 2/2569
+# ไฟล์นี้เป็นสเปกฉบับเต็มของหัวข้อ 6.2 ในเอกสารออกแบบ (SDD-T07) ฉบับ 1.0 ตารางในเอกสารออกแบบเป็นเพียงสรุป
+#
+# x-requirements  ความต้องการใน SRS ฉบับ 1.3 ที่ operation นี้รองรับ ใช้สอบย้อนกลับ (RTM) และตั้งกรณีทดสอบ API
+# x-roles         บทบาทที่เรียกได้ ตรงกับตารางสิทธิ์ใน SRS ภาคผนวก ง (DR-02, UI-04)
+# x-status        implemented = มีในโค้ดต้นแบบแล้ว (api/src) · planned = ออกแบบแล้ว ยังไม่ได้เขียนโค้ด
+# tags            ชื่อโมดูลตรงกับ C3 (SDD ตารางที่ 3 รูปที่ 2)
+# ทุก operation ที่ไม่ได้เขียน security ไว้ ต้องมี cookie เซสชัน และตอบ 401 เมื่อไม่มีหรือหมดอายุ (P5-CFR04.04)
+openapi: 3.1.0
+info:
+  title: P5 Activity and Student Engagement API
+  version: "1.0"
+  summary: API ของระบบบริหารกิจกรรมและการมีส่วนร่วมของนักศึกษา หลักสูตรวิศวกรรมซอฟต์แวร์ มทร.ล้านนา
+  description: |
+    อ้างอิง SRS-T07 ฉบับ 1.3 และเอกสารออกแบบ SDD-T07 ฉบับ 1.0 (29 ธ.ค. 2569)
+
+    - วันที่เป็น `YYYY-MM-DD` เวลาเป็น `HH:MM` ตามเวลาประเทศไทย ส่วน timestamp เป็น ISO 8601 พร้อมเขตเวลา
+    - ข้อผิดพลาดของ API ภายในตอบเป็น `Error` ส่วน API ที่คุยกับระบบอื่น (/import-batches, /exports) ตอบเป็น `PartnerError` ตาม C4 Master (มี request_id และ errors รายแถว) ทั้งสองแบบใช้รหัสใน `code` ชุดเดียวกัน คงที่ ใช้เขียนกรณีทดสอบได้ ข้อความใน `message` เป็นภาษาไทยสำหรับแสดงผู้ใช้
+    - ข้อผิดพลาดของฟอร์มส่ง `errors` เป็นคู่ ชื่อช่อง → ข้อความ เช่น `days.0.maxHours` หน้าเว็บแสดงข้อความใต้ช่องนั้น
+    - คำขอที่เปลี่ยนข้อมูล (ไม่ใช่ GET/HEAD) ที่มี header Origin ไม่ตรงกับเว็บของ P5 ถูกปฏิเสธด้วย 403 (P5-N08)
+    - API ภายในใช้ชื่อฟิลด์แบบ camelCase ส่วนแพ็ก IF01, IF05 และ IF09 ใช้ Envelope กลางแบบ snake_case ตาม C4 Master V1.1 หัวข้อ 6
+    - Envelope ตรงกับ contracts/openapi_common_v1.json ส่วนฟิลด์ใน records[].data ยังเป็นร่างจนกว่าจะตกลงกับทีม P1+P2 (TBD-02)
+    - IF05 (ตกลงกับทีม P1+P2 22 ธ.ค. 2569): P5 เป็นฝ่ายส่งแพ็กเข้า `POST /api/v1/import-batches` ของ P1P2 เมื่อรายงานรับรองแล้ว ส่วน `GET /api/v1/exports/activity_evidence` ของ P5 เก็บไว้เป็นทางสำรองตาม C4 Master หัวข้อ 11
+    - ด่านประกาศความเป็นส่วนตัว (DR-07): ผู้ใช้ที่ยังไม่กดรับทราบประกาศรุ่นปัจจุบัน เรียก API ที่ต้องมีเซสชันได้เฉพาะ `/auth/me`, `/auth/logout`, `/privacy-notice` และ `/privacy-notice/acknowledgements` นอกนั้นตอบ 403 `PRIVACY_NOTICE_REQUIRED` ด่านอยู่ใน core/auth
+    - การนำเข้าบัญชีสำรอง (P5-CFR04.05) ทำด้วยสคริปต์บนเครื่องแม่ข่าย `npm run import:accounts` จึงไม่มี endpoint
+    - E-ticket QR (CR-8) เลื่อนไปรอบหลัง จึงไม่อยู่ในสเปกฉบับนี้
+
+    ประวัติ
+    - 1.0 (29 ธ.ค. 2569) ฉบับแรก ส่งพร้อม SDD 1.0 (D08-B) · route ที่มีในโค้ดต้นแบบเขียนจากของจริง (as-built) ส่วนที่เหลือออกแบบจาก FR ที่ยังไม่ได้เขียนโค้ด
+      แพ็ก IF01/IF05/IF09 ใช้ Envelope กลาง path `/import-batches` และ `/exports/{packType}` และชื่อ scope ตาม C4 Master V1.1 (contracts/openapi_common_v1.json)
+      IF05 เปลี่ยนเป็น P5 ส่งเข้า P1P2 ตามที่ตกลงกับทีม P1+P2 ส่วน GET เป็นทางสำรอง
+      เพิ่มประกาศความเป็นส่วนตัว (DR-07–DR-09, CR-16 #43) การค้นหากิจกรรม (P5-FR01.08) และการปักหมุด (P5-FR02.08, CR-17 #44) ตาม SRS ฉบับ 1.3
+servers:
+  - url: http://localhost:3005
+    description: เครื่องของนักพัฒนา (npm run dev)
+  - url: https://{host}
+    description: เครื่องทดสอบชั่วคราวบน Railway ใช้ข้อมูลทดสอบเท่านั้น (DEP-04, DR-05)
+    variables:
+      host: { default: p5-api.up.railway.app }
+tags:
+  - name: core/auth
+    description: เข้าสู่ระบบผ่าน AccountSource ออก JWT ใน cookie ด่านประกาศความเป็นส่วนตัว และมอบหรือถอนสิทธิ์ผู้บันทึก (P5-CFR04, DR-07–DR-09, P5-FR03.09, ADR-04)
+  - name: core/import
+    description: ข้อมูลอ้างอิงกลาง และนำเข้าแพ็ก IF01/IF09 แบบตรวจก่อนยืนยัน (P5-CFR01)
+  - name: activity
+    description: บันทึกและแก้ไขกิจกรรม (F-01)
+  - name: registration
+    description: เปิดหรือปิดรับ ลงทะเบียน และปักหมุดกิจกรรม (F-02, ADR-01)
+  - name: attendance
+    description: บันทึกการเข้าร่วมและชั่วโมงรายวัน พร้อมประวัติแก้ไข (F-03, ADR-02)
+  - name: reflection
+    description: คำถาม Reflection 3 ข้อ ช่วงเปิดรับ และคำตอบ (F-04)
+  - name: summary
+    description: ยอดสรุปกิจกรรม ชั่วโมงสะสม และผลตามเป้าหมาย (F-05)
+  - name: evidence
+    description: อัปโหลดและดาวน์โหลดไฟล์หลักฐานตามสิทธิ์ (P5-CFR02)
+  - name: report
+    description: รุ่นรายงาน การรับรอง PDF/XLSX และส่งชุดหลักฐาน IF05 เข้า P1P2 (F-06, P5-CFR03, ADR-03)
+  - name: retention
+    description: ลบข้อมูลรายบุคคลเมื่อครบระยะเก็บรักษา (DR-04)
+security:
+  - session: []
+
+paths:
+  # ───────────────────────────── core/auth ─────────────────────────────
+  /api/v1/auth/login:
+    post:
+      tags: [core/auth]
+      operationId: login
+      summary: เข้าสู่ระบบด้วยรหัสอ้างอิงและรหัสผ่าน
+      description: |
+        ตรวจบัญชีผ่าน AccountSource (ตอนนี้ LocalAccountSource จากบัญชีสำรองตาม SI-01) แล้วออก JWT อายุ 30 นาที
+        ใน cookie `p5_session` แบบ HttpOnly, Secure, SameSite=Lax (P5-N08)
+        บัญชีหรือรหัสผ่านผิดตอบข้อความเดียวกันทุกกรณี (P5-CFR04.02)
+      security: []
+      x-requirements: [P5-CFR04.01, P5-CFR04.02, P5-CFR04.04, DR-01, P5-N08]
+      x-roles: [ทุกคน]
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+            example: { ref: "66543210101-4", password: "ตัวอย่างเท่านั้น" }
+      responses:
+        "200":
+          description: เข้าสู่ระบบสำเร็จ ตั้ง cookie เซสชัน
+          headers:
+            Set-Cookie:
+              description: "`p5_session=<JWT>; Max-Age=1800; Path=/; HttpOnly; Secure; SameSite=Lax`"
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401":
+          description: บัญชีหรือรหัสผ่านไม่ถูกต้อง ไม่บอกว่าส่วนใดผิด (P5-CFR04.02)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: INVALID_CREDENTIALS, message: รหัสอ้างอิงหรือรหัสผ่านไม่ถูกต้อง }
+        "429":
+          description: "`LOGIN_RATE_LIMITED` เข้าสู่ระบบผิดเกินจำนวนครั้งที่กำหนด (SDD ตารางที่ 1 แถว P5-CFR04) · ยังไม่ได้เขียนโค้ด"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: LOGIN_RATE_LIMITED, message: เข้าสู่ระบบผิดหลายครั้ง กรุณารอ 5 นาทีแล้วลองใหม่ }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [core/auth]
+      operationId: logout
+      summary: ออกจากระบบ ลบ cookie เซสชัน
+      description: โทเคนที่ออกไปแล้วหมดอายุเองตาม P5-CFR04.04 หน้าเว็บพาไปหน้าเข้าสู่ระบบ
+      security: []
+      x-requirements: [P5-CFR04.03]
+      x-roles: [ทุกคน]
+      x-status: implemented
+      responses:
+        "204":
+          description: ลบ cookie แล้ว ตอบ 204 เสมอแม้ไม่มีเซสชัน จึงไม่มีรหัส 4xx
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+
+  /api/v1/auth/me:
+    get:
+      tags: [core/auth]
+      operationId: getMe
+      summary: บัญชีของเซสชันปัจจุบัน ใช้เลือกเมนูตามบทบาท
+      description: เรียกได้ก่อนกดรับทราบประกาศ หน้าเว็บดู `privacyNoticeAcknowledged` เพื่อพาไปหน้าประกาศก่อน (DR-07) · ฟิลด์นี้ยังไม่มีในโค้ด
+      x-requirements: [P5-CFR04.01, P5-CFR04.04, UI-04, DR-07]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: implemented
+      responses:
+        "200":
+          description: บัญชีที่เข้าสู่ระบบอยู่
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/privacy-notice:
+    get:
+      tags: [core/auth]
+      operationId: getPrivacyNotice
+      summary: อ่านประกาศความเป็นส่วนตัวรุ่นปัจจุบัน
+      description: |
+        เปิดอ่านได้ทุกเมื่อหลังเข้าสู่ระบบ รวมถึงก่อนกดรับทราบ (DR-09)
+        เนื้อหาตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 มาตรา 23 (DR-08) ระยะเวลาเก็บ ผู้รับผิดชอบข้อมูล และช่องทางติดต่อ รอ TBD-06
+      x-requirements: [DR-08, DR-09]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: planned
+      responses:
+        "200":
+          description: ประกาศรุ่นปัจจุบัน และสถานะการรับทราบของผู้ใช้
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivacyNotice" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/privacy-notice/acknowledgements:
+    post:
+      tags: [core/auth]
+      operationId: acknowledgePrivacyNotice
+      summary: กด "รับทราบและยอมรับ" ประกาศรุ่นปัจจุบัน
+      description: |
+        บันทึกรหัสอ้างอิงผู้ใช้ รุ่นประกาศ และเวลาที่กด จากนั้นใช้ส่วนอื่นของระบบได้ (DR-07)
+        ส่งรุ่นที่ผู้ใช้อ่านมาด้วย ถ้าไม่ตรงกับรุ่นปัจจุบัน (ประกาศเปลี่ยนระหว่างอ่าน) ตอบ 409 ให้อ่านใหม่
+        กดซ้ำรุ่นเดิมได้ผลเดิม ไม่สร้างรายการใหม่
+      x-requirements: [DR-07]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noticeVersion]
+              properties:
+                noticeVersion: { type: string, example: "1.0" }
+      responses:
+        "201":
+          description: บันทึกการรับทราบแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivacyAcknowledgement" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409":
+          description: "`PRIVACY_NOTICE_OUTDATED` รุ่นที่ส่งมาไม่ใช่รุ่นปัจจุบัน"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: PRIVACY_NOTICE_OUTDATED, message: ประกาศมีรุ่นใหม่ กรุณาอ่านอีกครั้ง }
+
+  /api/v1/activities/{id}/recorders:
+    get:
+      tags: [core/auth]
+      operationId: listRecorders
+      summary: ผู้บันทึกที่ได้รับมอบสิทธิ์ในกิจกรรม
+      x-requirements: [P5-FR03.09, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: รายชื่อผู้บันทึก พร้อมผู้มอบและเวลา
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RecorderGrant" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/activities/{id}/recorders/{accountRef}:
+    put:
+      tags: [core/auth]
+      operationId: grantRecorder
+      summary: มอบสิทธิ์ผู้บันทึกการเข้าร่วมให้บัญชีอื่นในกิจกรรมนี้
+      description: เป็นตัวเลือก ผู้จัดบันทึกเองได้เสมอ (BRL-02, CR-7) · บันทึกผู้มอบและเวลา · มอบซ้ำได้ผลเดิม
+      x-requirements: [P5-FR03.09, BRL-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters:
+        - { $ref: "#/components/parameters/ActivityId" }
+        - { $ref: "#/components/parameters/AccountRef" }
+      responses:
+        "200":
+          description: มอบสิทธิ์แล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecorderGrant" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`ACCOUNT_NOT_RECORDER` บัญชีไม่มีหรือไม่ใช่บทบาทผู้บันทึกหรือผู้จัด"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: ACCOUNT_NOT_RECORDER, message: บัญชีนี้รับสิทธิ์ผู้บันทึกไม่ได้ }
+    delete:
+      tags: [core/auth]
+      operationId: revokeRecorder
+      summary: ถอนสิทธิ์ผู้บันทึก
+      description: เก็บผู้ถอนและเวลา ข้อมูลที่ผู้บันทึกบันทึกไว้แล้วคงเดิม
+      x-requirements: [P5-FR03.09]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters:
+        - { $ref: "#/components/parameters/ActivityId" }
+        - { $ref: "#/components/parameters/AccountRef" }
+      responses:
+        "204": { description: ถอนสิทธิ์แล้ว }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── core/import ─────────────────────────────
+  /api/v1/reference:
+    get:
+      tags: [core/import]
+      operationId: getReference
+      summary: ข้อมูลอ้างอิงสำหรับฟอร์มกิจกรรม (ประเภทกิจกรรม PLO รายวิชาและ CLO พร้อมรุ่น)
+      description: |
+        ประเภทกิจกรรมเป็นข้อมูลของ P5 เอง (MD12, P5-FR01.06) ส่วน PLO/CLO มาจาก IF01 ของ P1+P2
+        ในโค้ดต้นแบบ PLO/CLO เป็นข้อมูลจำลอง (TBD-02) และจะอ่านจากตารางที่นำเข้าเมื่อมีแพ็กจริง
+      x-requirements: [P5-FR01.03, P5-FR01.06, BRL-09]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: implemented
+      responses:
+        "200":
+          description: ข้อมูลอ้างอิงรุ่นปัจจุบัน
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reference" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/import-batches:
+    post:
+      tags: [core/import]
+      operationId: createImportBatch
+      summary: รับแพ็ก IF01/IF09 เป็น preview ยังไม่เปลี่ยนข้อมูล
+      description: |
+        ตามช่องทางร่วมของ C4 Master V1.1 (contracts/openapi_common_v1.json `POST /import-batches`)
+        รับได้ 2 ช่องทาง แปลงเป็น Envelope เดียวกันแล้วใช้ validator เดียวกัน (P5-CFR01.01, P5-N06.01)
+        (1) ระบบคู่เชื่อมส่ง Envelope JSON พร้อม `X-API-Key` scope `imports:preview:IF01` หรือ `imports:preview:IF09` (P5-CFR01.05)
+        API Key สร้างได้เฉพาะ preview การ commit เป็นของผู้ใช้ที่มีสิทธิ์เสมอ
+        (2) ผู้จัดที่ได้รับสิทธิ์นำเข้าอัปโหลดไฟล์ CSV/XLSX พร้อม `interface_id` และ `mapping_profile_id` ไม่เกิน 10 MB
+        ตรวจ source_system และ target_system กับตัวตนของผู้เรียก ไม่เชื่อค่าใน body อย่างเดียว · ผู้รับคำนวณ checksum จาก canonical JSON เอง
+        กันซ้ำด้วย UNIQUE(source_system, batch_id) และ UNIQUE(source_system, source_record_id, source_record_version)
+        - batch เดิม payload เดิม ตอบ 200 พร้อม Receipt เดิม ไม่เพิ่มรายการ (P5-CFR01.04)
+        - batch เดิมแต่ payload ต่าง ตอบ 409 `BATCH_CONFLICT` ทั้งแพ็ก (P5-CFR01.06)
+      security:
+        - session: []
+        - apiKey: []
+      x-requirements: [P5-CFR01.01, P5-CFR01.02, P5-CFR01.03, P5-CFR01.04, P5-CFR01.05, P5-CFR01.06, P5-N02, P5-N02.01, P5-N06.01, CON-04]
+      x-roles: [ผู้จัดกิจกรรม (สิทธิ์นำเข้า), ระบบคู่เชื่อม P1+P2]
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Envelope" }
+            example:
+              schema_version: "1.0"
+              interface_id: IF01
+              source_system: P1P2
+              target_system: P5
+              batch_id: DEMO-IF01-001
+              exported_at: "2026-10-23T12:00:00Z"
+              period: { academic_year_id: AY2569, term_id: "1" }
+              records:
+                - { source_record_id: DEMO-IF01-R001, source_record_version: 1, data: { programme_id: DEMO-SE, reference_version: "1", academic_year_id: AY2569 } }
+              attachments: []
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, interface_id, mapping_profile_id]
+              properties:
+                file: { type: string, format: binary, description: "ไฟล์ CSV/XLSX ไม่เกิน 10 MB ไม่เกิน 5,000 แถว" }
+                interface_id: { type: string, enum: [IF01, IF09] }
+                mapping_profile_id: { type: string, description: "โปรไฟล์แปลงคอลัมน์ของไฟล์เป็น records[].data" }
+      responses:
+        "200":
+          description: batch เดิม payload เดิม ตอบ Receipt เดิม ไม่เพิ่มรายการ (P5-CFR01.04)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "201":
+          description: สร้าง preview แล้ว ถ้า `rejected_count` มากกว่า 0 ยืนยันนำเข้าไม่ได้ (P5-CFR01.02, P5-CFR01.03)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "401": { $ref: "#/components/responses/PartnerUnauthenticated" }
+        "403": { $ref: "#/components/responses/PartnerForbidden" }
+        "409": { $ref: "#/components/responses/PartnerBatchConflict" }
+        "413":
+          description: "`LIMIT_EXCEEDED` ไฟล์เกิน 10 MB หรือเกิน 5,000 records"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartnerError" }
+              example: { code: LIMIT_EXCEEDED, message: ไฟล์นำเข้าต้องไม่เกิน 10 MB, request_id: req-7f3a91 }
+        "422":
+          description: "`PACK_INVALID` Envelope ไม่ตรง schema เช่น ไม่มี batch_id หรือ interface_id ไม่ใช่ IF01/IF09"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartnerError" }
+              example: { code: PACK_INVALID, message: แพ็กไม่มี batch_id, request_id: req-7f3a92, errors: [{ field: batch_id, message: ต้องมีค่า }] }
+
+  /api/v1/import-batches/{id}:
+    get:
+      tags: [core/import]
+      operationId: getImportBatch
+      summary: ผลตรวจและตัวอย่างข้อมูลของ batch ที่รับไว้
+      x-requirements: [P5-CFR01.02]
+      x-roles: [ผู้จัดกิจกรรม (สิทธิ์นำเข้า), ระบบคู่เชื่อม P1+P2 (batch ของตนเอง)]
+      x-status: planned
+      security:
+        - session: []
+        - apiKey: []
+      parameters: [{ $ref: "#/components/parameters/ImportBatchId" }]
+      responses:
+        "200":
+          description: Receipt พร้อมตัวอย่างข้อมูล
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "401": { $ref: "#/components/responses/PartnerUnauthenticated" }
+        "403": { $ref: "#/components/responses/PartnerForbidden" }
+        "404": { $ref: "#/components/responses/PartnerNotFound" }
+
+  /api/v1/import-batches/{id}/commit:
+    post:
+      tags: [core/import]
+      operationId: commitImportBatch
+      summary: ยืนยันนำเข้า batch ที่ตรวจผ่าน
+      description: |
+        ผู้ใช้ที่มีสิทธิ์เท่านั้น ส่ง checksum ที่เห็นในหน้า preview ระบบตรวจ checksum สิทธิ์ และอายุของ preview ซ้ำก่อน commit
+        นำเข้าทั้ง batch ใน transaction เดียว มีแถวผิดแม้แถวเดียวไม่นำเข้าเลย (P5-CFR01.03) · ยืนยันซ้ำได้ผลเดิม
+      x-requirements: [P5-CFR01.02, P5-CFR01.03, P5-CFR01.04, P5-CFR01.06, P5-N02, P5-N02.01]
+      x-roles: [ผู้จัดกิจกรรม (สิทธิ์นำเข้า)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ImportBatchId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [checksum]
+              properties:
+                checksum: { type: string, description: checksum ของ preview ที่ผู้ใช้ตรวจแล้ว }
+      responses:
+        "200":
+          description: Receipt สถานะ `committed` (รวมกรณี commit ไปแล้วก่อนหน้า)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "401": { $ref: "#/components/responses/PartnerUnauthenticated" }
+        "403": { $ref: "#/components/responses/PartnerForbidden" }
+        "404": { $ref: "#/components/responses/PartnerNotFound" }
+        "409": { $ref: "#/components/responses/PartnerBatchConflict" }
+        "422":
+          description: "`PACK_INVALID` มี record ผิด หรือ checksum ไม่ตรงกับ preview ดูรายการใน `errors` ข้อมูลไม่เปลี่ยน (P5-CFR01.03)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartnerError" }
+              example: { code: PACK_INVALID, message: "ยืนยันนำเข้าไม่ได้: มี 2 แถวต้องแก้ไข", request_id: req-7f3a93, errors: [{ row: 3, field: data.reference_version, message: ไม่พบรุ่น 9 }, { row: 7, field: source_record_id, message: รหัสซ้ำในแพ็ก }] }
+
+  # ───────────────────────────── activity ─────────────────────────────
+  /api/v1/activities:
+    get:
+      tags: [activity]
+      operationId: listActivities
+      summary: รายการกิจกรรม ค้นหาจากชื่อและวันที่ (การค้นหาและปักหมุดยังไม่มีในโค้ด)
+      description: |
+        `mine=1` ผู้จัดเห็นเฉพาะกิจกรรมที่ตนรับผิดชอบ (หน้า 05) ผู้บันทึกเห็นเฉพาะกิจกรรมที่ได้รับมอบหมาย
+        เรียงจากวันแรกของกิจกรรมล่าสุด ขนาดหน้าและการแบ่งหน้าเพิ่มตาม P5-N03 (planned)
+        ค้นหา (P5-FR01.08, planned): `q` `year` `month` `day` ใช้ร่วมกันได้ทุกแบบ กิจกรรมหลายวันตรงเงื่อนไขเมื่อมีวันกิจกรรมวันใดวันหนึ่งตรง
+        ปักหมุด (P5-FR02.08, planned): สำหรับนักศึกษา กิจกรรมที่ตนปักหมุดขึ้นก่อน แล้วจึงเรียงตามปกติ บทบาทอื่นไม่มีฟิลด์ `pinned`
+      x-requirements: [P5-FR01.01, P5-FR01.08, P5-FR02.01, P5-FR02.06, P5-FR02.08, P5-N03]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: implemented
+      parameters:
+        - { name: mine, in: query, required: false, description: "1 = เฉพาะกิจกรรมของฉัน", schema: { type: string, enum: ["1"] } }
+        - { name: q, in: query, required: false, description: คำค้นในชื่อกิจกรรม ไม่สนตัวพิมพ์เล็กใหญ่, schema: { type: string, maxLength: 100 } }
+        - { name: year, in: query, required: false, description: ปี ค.ศ. ของวันกิจกรรม หน้าเว็บแปลงจาก พ.ศ. ให้, schema: { type: integer, minimum: 2000, maximum: 2100 }, example: 2027 }
+        - { name: month, in: query, required: false, description: เดือนของวันกิจกรรม, schema: { type: integer, minimum: 1, maximum: 12 } }
+        - { name: day, in: query, required: false, description: วันที่ของเดือน, schema: { type: integer, minimum: 1, maximum: 31 } }
+      responses:
+        "200":
+          description: กิจกรรมพร้อมยอดลงทะเบียนและจำนวนรายการรอตรวจสอบ
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ActivityListItem" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      tags: [activity]
+      operationId: createActivity
+      summary: บันทึกกิจกรรมใหม่
+      description: |
+        ตรวจครบทุกช่องในครั้งเดียว แล้วตอบทุกช่องที่ผิดใน `errors`
+        ชั่วโมงสูงสุดต่อวันเป็นจำนวนเต็ม 1–9 และไม่เกินช่วงเวลาของวันนั้น (ประกาศ มทร.ล้านนา 2567 ข้อ 8)
+        กิจกรรมใหม่ปิดรับลงทะเบียนเป็นค่าเริ่มต้น
+      x-requirements: [P5-FR01.01, P5-FR01.02, P5-FR01.03, P5-FR01.04, P5-FR01.05, P5-FR01.06, P5-FR01.07, P5-FR02.06, BRL-12]
+      x-roles: [ผู้จัดกิจกรรม]
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityInput" }
+            example:
+              name: อบรม Git สำหรับนักศึกษาปี 1
+              goal: นักศึกษาใช้ Git ทำงานกลุ่มได้
+              activityType: training
+              location: ห้อง SE-301 วิทยาเขตดอยสะเก็ด
+              needsApproval: false
+              countsHours: true
+              hoursCriteriaSource: ประกาศ มทร.ล้านนา 2567 ข้อ 8
+              capacity: 40
+              days: [{ day: "2027-01-15", startsAt: "09:00", endsAt: "16:00", maxHours: 6 }]
+              outcomes: [{ kind: PLO, code: PLO2 }, { kind: CLO, code: CLO3, courseCode: ENGSE203 }]
+      responses:
+        "201":
+          description: บันทึกแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/activities/{id}:
+    get:
+      tags: [activity]
+      operationId: getActivity
+      summary: รายละเอียดกิจกรรม วันกิจกรรม และ PLO/CLO
+      description: "`registered` บอกว่าผู้เรียกลงทะเบียนแล้วหรือไม่ (นักศึกษาเห็นสถานะของตนเองเท่านั้น DR-02)"
+      x-requirements: [P5-FR01.01, P5-FR01.03, P5-FR01.04, P5-FR02.01, P5-FR02.06]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: implemented
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: กิจกรรม
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [activity]
+      operationId: updateActivity
+      summary: แก้ไขกิจกรรมที่ตนรับผิดชอบ
+      description: |
+        ส่งข้อมูลทั้งชุดเหมือนตอนสร้าง วันกิจกรรมใช้ upsert ตามวันที่ ลบวันที่มีการบันทึกการเข้าร่วมแล้วไม่ได้
+      x-requirements: [P5-FR01.01, P5-FR01.02, P5-FR01.03, P5-FR01.04, P5-FR01.05, P5-FR01.06, P5-FR01.07, P5-FR02.06, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: implemented
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityInput" }
+      responses:
+        "200":
+          description: บันทึกแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`DAY_HAS_ATTENDANCE` ลบวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: DAY_HAS_ATTENDANCE, message: ลบวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้ }
+
+  # ───────────────────────────── registration ─────────────────────────────
+  /api/v1/activities/{id}/registration:
+    patch:
+      tags: [registration]
+      operationId: setRegistrationOpen
+      summary: เปิดหรือปิดรับลงทะเบียน
+      description: สถานะใหม่มีผลกับคำขอที่ได้รับหลังเวลาที่เปลี่ยน เพราะการลงทะเบียนอ่านสถานะภายใต้ล็อกแถวกิจกรรม (ADR-01)
+      x-requirements: [P5-FR02.01]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: implemented
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [open]
+              properties:
+                open: { type: boolean }
+            example: { open: true }
+      responses:
+        "200":
+          description: สถานะปัจจุบัน
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registrationOpen]
+                properties:
+                  registrationOpen: { type: boolean }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/activities/{id}/pin:
+    put:
+      tags: [registration]
+      operationId: pinActivity
+      summary: นักศึกษาปักหมุดกิจกรรม
+      description: ปักหมุดเฉพาะในบัญชีของตน คนอื่นไม่เห็น ปักซ้ำได้ผลเดิม (P5-FR02.08)
+      x-requirements: [P5-FR02.08]
+      x-roles: [นักศึกษา]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "204": { description: ปักหมุดแล้ว }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [registration]
+      operationId: unpinActivity
+      summary: นักศึกษาเลิกปักหมุดกิจกรรม
+      description: เลิกปักหมุดในบัญชีของตน ถ้ายังไม่ได้ปักก็ตอบ 204 เช่นกัน (P5-FR02.08)
+      x-requirements: [P5-FR02.08]
+      x-roles: [นักศึกษา]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "204": { description: เลิกปักหมุดแล้ว }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/activities/{id}/registrations:
+    get:
+      tags: [registration]
+      operationId: listRegistrations
+      summary: รายชื่อผู้ลงทะเบียนของกิจกรรม
+      description: ส่งเฉพาะรหัสอ้างอิง ชื่อ และเวลาลงทะเบียน (DR-01, DR-02) · หน้ารายชื่อต้องผ่าน P5-N03
+      x-requirements: [P5-FR02.02, DR-02, P5-N03]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: ผู้ลงทะเบียน เรียงตามรหัสอ้างอิง
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Registration" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [registration]
+      operationId: registerForActivity
+      summary: นักศึกษาลงทะเบียนกิจกรรมด้วยบัญชีของตนเอง
+      description: |
+        ทำใน transaction เดียวที่ล็อกแถวกิจกรรม ตรวจตามลำดับ: นักศึกษามีในระบบ → ลงทะเบียนซ้ำ → เปิดรับ → จำนวนรับ (ADR-01)
+        PRIMARY KEY (activity_id, student_ref) กันซ้ำแม้คำขอมาพร้อมกัน (BRL-03)
+      x-requirements: [P5-FR02.02, P5-FR02.03, P5-FR02.04, P5-FR02.05, P5-FR02.07, BRL-03, BRL-13]
+      x-roles: [นักศึกษา]
+      x-status: implemented
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "201":
+          description: ลงทะเบียนแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registered]
+                properties:
+                  registered: { type: boolean, const: true }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: |
+            `REGISTRATION_DUPLICATE` ลงทะเบียนกิจกรรมนี้แล้ว ไม่เพิ่มรายการ (P5-FR02.03)
+            `REGISTRATION_CLOSED` กิจกรรมปิดรับลงทะเบียนแล้ว (P5-FR02.04)
+            `REGISTRATION_FULL` กิจกรรมรับครบแล้ว (P5-FR02.07)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: REGISTRATION_FULL, message: กิจกรรมรับครบแล้ว }
+        "422":
+          description: "`STUDENT_NOT_FOUND` ไม่พบหรือตรวจสอบ student_ref ไม่ได้ (P5-FR02.05)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: STUDENT_NOT_FOUND, message: ไม่พบข้อมูลนักศึกษา ตรวจสอบรหัสนักศึกษาไม่ได้ กรุณาติดต่อผู้จัดกิจกรรม }
+
+  # ───────────────────────────── attendance ─────────────────────────────
+  /api/v1/activities/{id}/attendance:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceSheet
+      summary: ใบบันทึกการเข้าร่วมของวันกิจกรรมหนึ่งวัน
+      description: |
+        ทุกคนที่ลงทะเบียน 1 แถว ยังไม่มีการบันทึก = `pending` (รอตรวจสอบ) บันทึกแล้ว = `verified` (ตรวจสอบแล้ว)
+        โค้ดต้นแบบให้เฉพาะผู้จัดเจ้าของกิจกรรม ผู้บันทึกที่ได้รับมอบหมายเพิ่มพร้อม P5-FR03.09
+      x-requirements: [P5-FR03.01, P5-FR03.06, P5-FR03.10, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
+      x-status: implemented
+      parameters:
+        - { $ref: "#/components/parameters/ActivityId" }
+        - { name: day, in: query, required: true, description: วันกิจกรรม, schema: { type: string, format: date }, example: "2027-01-15" }
+      responses:
+        "200":
+          description: ใบบันทึกของวันนั้น
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceSheet" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/activities/{id}/attendance/{day}/{studentRef}:
+    put:
+      tags: [attendance]
+      operationId: recordAttendance
+      summary: ตรวจหลักฐานและบันทึกการเข้าร่วมกับชั่วโมงในขั้นตอนเดียว
+      description: |
+        บันทึกครั้งแรกเปลี่ยนรายการเป็น `verified` และรวมยอดทันที (BRL-05, P5-FR03.08)
+        แก้รายการที่ตรวจสอบแล้วต้องมี `reason` ระบบเก็บค่าเดิม ค่าใหม่ เหตุผล ผู้ดำเนินการ และเวลาใน attendance_history
+        และใช้ค่าใหม่แทนค่าเดิมในยอด (ADR-02, BRL-06) · กิจกรรมไม่นับชั่วโมงเก็บ 0 เสมอ (P5-FR03.10)
+        1 แถวต่อ (activity_id, student_ref, วันกิจกรรม) (P5-FR03.04)
+      x-requirements: [P5-FR03.01, P5-FR03.02, P5-FR03.03, P5-FR03.04, P5-FR03.07, P5-FR03.08, P5-FR03.10, BRL-04, BRL-05, BRL-06, BRL-12]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
+      x-status: implemented
+      parameters:
+        - { $ref: "#/components/parameters/ActivityId" }
+        - { name: day, in: path, required: true, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/StudentRef" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttendanceInput" }
+            example: { attended: true, evidence: ลายมือชื่อในใบเซ็นชื่อแผ่นที่ 2, hours: 6 }
+      responses:
+        "200":
+          description: บันทึกแล้ว หรือค่าเหมือนเดิมไม่เปลี่ยน
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved]
+                properties:
+                  saved: { type: boolean, const: true }
+        "400":
+          description: |
+            `VALIDATION_ERROR` ช่องที่ผิดอยู่ใน `errors` เช่น ชั่วโมงนอกช่วง 0 หรือ 1–ชั่วโมงสูงสุดของวัน (P5-FR03.07) ไม่มีหลักฐาน
+            `REASON_REQUIRED` แก้รายการที่ตรวจสอบแล้วโดยไม่ระบุเหตุผล (P5-FR03.03)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: VALIDATION_ERROR, message: "บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข", errors: { hours: ต้องเป็นจำนวนเต็ม 0 หรือ 1–6 } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: |
+            `NOT_FOUND` ไม่พบกิจกรรมหรือวันกิจกรรมนี้
+            `NOT_REGISTERED` นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: NOT_REGISTERED, message: นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้ }
+
+  /api/v1/activities/{id}/attendance/history:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceHistory
+      summary: ประวัติแก้ไขการเข้าร่วมและชั่วโมงของกิจกรรม
+      x-requirements: [P5-FR03.03, P5-N02.02, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
+      x-status: planned
+      parameters:
+        - { $ref: "#/components/parameters/ActivityId" }
+        - { name: studentRef, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: รายการแก้ไขเรียงจากล่าสุด
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AttendanceChange" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── reflection ─────────────────────────────
+  /api/v1/activities/{id}/reflection:
+    get:
+      tags: [reflection]
+      operationId: getReflection
+      summary: คำถาม Reflection ช่วงเปิดรับ และสถานะของผู้เรียก
+      description: นักศึกษาได้คำตอบและสถานะของตนเองเท่านั้น (P5-FR04.06, DR-02)
+      x-requirements: [P5-FR04.01, P5-FR04.02, P5-FR04.06]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: ชุดคำถามรุ่นปัจจุบัน
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReflectionForm" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [reflection]
+      operationId: setReflectionQuestions
+      summary: กำหนดคำถาม 3 ข้อและช่วงเปิดรับ
+      description: แก้ข้อความคำถามแล้วได้รุ่นใหม่ของชุดคำถาม คำตอบเดิมผูกกับรุ่นที่ใช้ตอบ (P5-FR04.03) · การแก้หลังมีคำตอบรอ TBD-03
+      x-requirements: [P5-FR04.01, P5-FR04.02, BRL-08]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReflectionSetup" }
+      responses:
+        "200":
+          description: บันทึกแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReflectionForm" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/activities/{id}/reflection/answer:
+    put:
+      tags: [reflection]
+      operationId: submitReflection
+      summary: นักศึกษาส่งหรือแก้คำตอบของตนเอง
+      description: 1 คำตอบต่อ (activity_id, student_ref) แก้ซ้ำไม่เพิ่มจำนวนผู้ตอบ (P5-FR04.04) · ผู้มีสิทธิ์ตอบตาม TBD-03 (ร่าง = ผู้ลงทะเบียน)
+      x-requirements: [P5-FR04.03, P5-FR04.04, P5-FR04.05, P5-FR04.06]
+      x-roles: [นักศึกษา (ผู้มีสิทธิ์ตอบ)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReflectionAnswerInput" }
+      responses:
+        "200":
+          description: บันทึกแล้ว สถานะ `submitted`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReflectionAnswer" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`REFLECTION_NOT_ELIGIBLE` ไม่มีสิทธิ์ตอบกิจกรรมนี้"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: REFLECTION_NOT_ELIGIBLE, message: คุณไม่มีสิทธิ์ตอบ Reflection ของกิจกรรมนี้ }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`REFLECTION_CLOSED` อยู่นอกช่วงเปิดรับ `details` บอกช่วงเปิดรับ (P5-FR04.05)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: REFLECTION_CLOSED, message: ปิดรับ Reflection แล้วเมื่อ 22 ม.ค. 2570 23:59, details: { opensAt: "2027-01-16T00:00:00+07:00", closesAt: "2027-01-22T23:59:00+07:00" } }
+
+  /api/v1/activities/{id}/reflection/answers:
+    get:
+      tags: [reflection]
+      operationId: listReflectionAnswers
+      summary: สถานะและคำตอบ Reflection ของผู้มีสิทธิ์ตอบทุกคน
+      x-requirements: [P5-FR04.06, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: 1 แถวต่อผู้มีสิทธิ์ตอบ ยังไม่ส่ง = `not_submitted`
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReflectionAnswer" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── summary ─────────────────────────────
+  /api/v1/activities/{id}/summary:
+    get:
+      tags: [summary]
+      operationId: getActivitySummary
+      summary: ยอดลงทะเบียน เข้าร่วมจริง และตอบ Reflection แยกกัน
+      description: |
+        นับไม่ซ้ำภายในแต่ละกลุ่มด้วย SQL aggregate (P5-N03) ผู้เข้าร่วมจริง = มีแถว attendance ที่ attended อย่างน้อย 1 วัน
+        ยอดที่ยังไม่มีข้อมูลเป็น `null` พร้อม `pendingCount` ไม่ใช้ 0 แทน (P5-FR05.05)
+      x-requirements: [P5-FR05.01, P5-FR05.04, P5-FR05.05, P5-FR03.10, P5-N03]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: ยอดสรุป
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivitySummary" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/activities/{id}/outcome:
+    put:
+      tags: [summary]
+      operationId: setActivityOutcome
+      summary: บันทึกผลตามเป้าหมายและข้อเสนอปรับปรุง
+      x-requirements: [P5-FR05.04]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityOutcome" }
+      responses:
+        "200":
+          description: บันทึกแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityOutcome" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/me/hours:
+    get:
+      tags: [summary]
+      operationId: getMyHours
+      summary: ประวัติการเข้าร่วมและชั่วโมงของนักศึกษาที่เข้าสู่ระบบ
+      description: |
+        1 แถวต่อวันกิจกรรมที่ลงทะเบียน `totalHours` รวมเฉพาะแถว `verified` (P5-FR03.04, P5-FR03.05)
+        แถวรอตรวจสอบแสดงแยกและนับใน `pendingCount` (P5-FR03.06) กิจกรรมไม่นับชั่วโมงแสดงด้วย `countsHours=false` (P5-FR03.10)
+        `from` และ `to` เลือกช่วงวันที่ ค่าเริ่มต้นเป็นภาคการศึกษาปัจจุบันตาม IF01 (P5-FR05.03 · planned)
+        โค้ดต้นแบบวาง route นี้ในโมดูล attendance
+      x-requirements: [P5-FR03.04, P5-FR03.05, P5-FR03.06, P5-FR03.10, P5-FR05.02, P5-FR05.03, P5-FR05.05, DR-02]
+      x-roles: [นักศึกษา]
+      x-status: implemented
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: ยอดชั่วโมงและรายการ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyHours" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/summary/hours:
+    get:
+      tags: [summary]
+      operationId: getHoursSummary
+      summary: สรุปชั่วโมงรายบุคคลและยอดสะสมของกิจกรรมที่ผู้จัดรับผิดชอบตามช่วงวันที่
+      description: ส่งกลับช่วงวันที่ที่ใช้รวมยอดเสมอ เพื่อแสดงบนหน้าสรุป (P5-FR05.03) · ไม่ใช้ตัดสินสิทธิ์ Activity Transcript (BRL-11)
+      x-requirements: [P5-FR05.03, P5-FR05.05, BRL-11, DR-02]
+      x-roles: [ผู้จัดกิจกรรม]
+      x-status: planned
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: ยอดรายบุคคลเฉพาะกิจกรรมที่ผู้เรียกรับผิดชอบ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HoursSummary" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ───────────────────────────── evidence ─────────────────────────────
+  /api/v1/activities/{id}/evidence:
+    get:
+      tags: [evidence]
+      operationId: listEvidence
+      summary: ไฟล์หลักฐานของกิจกรรม
+      x-requirements: [P5-FR06.01, P5-CFR02.03]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (เฉพาะหลักฐานที่จำเป็น)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: รายการไฟล์ (ไม่มีเนื้อไฟล์)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EvidenceFile" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [evidence]
+      operationId: uploadEvidence
+      summary: อัปโหลดไฟล์หลักฐาน
+      description: ตรวจชนิดจากเนื้อไฟล์และขนาดตามเกณฑ์ TBD-06 แล้วเก็บในพื้นที่ส่วนตัวนอก webroot (CON-05, P5-N05.02)
+      x-requirements: [P5-FR06.01, P5-CFR02.01, P5-CFR02.02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 200 }
+      responses:
+        "201":
+          description: เก็บไฟล์แล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidenceFile" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          description: "`FILE_TOO_LARGE` เกินขนาดที่กำหนด (P5-CFR02.01)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: FILE_TOO_LARGE, message: ไฟล์ต้องไม่เกิน 10 MB }
+        "415":
+          description: "`FILE_TYPE_NOT_ALLOWED` ชนิดไฟล์ไม่อยู่ในรายการที่อนุญาต (P5-CFR02.01)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: FILE_TYPE_NOT_ALLOWED, message: "รับเฉพาะ PDF, JPG และ PNG" }
+
+  /api/v1/evidence/{fileId}:
+    get:
+      tags: [evidence]
+      operationId: downloadEvidence
+      summary: เปิดหรือดาวน์โหลดไฟล์หลักฐาน
+      description: ตรวจสิทธิ์ทุกครั้งแม้เปิดผ่านลิงก์โดยตรง ไม่มี URL สาธารณะของไฟล์ (P5-CFR02.03)
+      x-requirements: [P5-CFR02.03, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (เฉพาะหลักฐานที่จำเป็น)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/FileId" }]
+      responses:
+        "200":
+          description: เนื้อไฟล์
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── report ─────────────────────────────
+  /api/v1/activities/{id}/reports:
+    get:
+      tags: [report]
+      operationId: listReports
+      summary: รายงานทุกรุ่นของกิจกรรม
+      x-requirements: [P5-FR06.02, P5-FR06.04]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: เรียงจากรุ่นล่าสุด
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReportVersion" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [report]
+      operationId: createReportVersion
+      summary: จัดทำรายงานรุ่นใหม่จากข้อมูลปัจจุบัน
+      description: บันทึก snapshot ข้อมูลรวมเป็น JSON พร้อมเวลาข้อมูลและ checksum รุ่นใหม่เริ่มที่ `draft` เสมอ รุ่นเดิมไม่เปลี่ยน (ADR-03)
+      x-requirements: [P5-FR06.04, P5-FR06.06, BRL-10]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                evidenceFileIds: { type: array, items: { type: integer }, description: ไฟล์หลักฐานที่ผู้จัดเลือกใส่ในรายงานและชุดหลักฐาน (DR-03) }
+      responses:
+        "201":
+          description: รุ่นใหม่สถานะร่าง
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/reports/{reportId}:
+    get:
+      tags: [report]
+      operationId: getReport
+      summary: รายงานรุ่นหนึ่ง พร้อม snapshot สำหรับหน้าตรวจและหน้าพิมพ์
+      description: หน้าพิมพ์ (P5-CFR03.03) เป็นหน้าเว็บที่อ่านข้อมูลจาก endpoint นี้
+      x-requirements: [P5-FR06.02, P5-CFR03.03, DR-06]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ReportId" }]
+      responses:
+        "200":
+          description: รายงาน
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/reports/{reportId}/certify:
+    post:
+      tags: [report]
+      operationId: certifyReport
+      summary: ตรวจรับรองรายงานรุ่นนี้
+      description: ร่าง → ตรวจรับรองแล้ว เก็บผู้รับรองและเวลา (SRS 3.5 ตารางสถานะ)
+      x-requirements: [P5-FR06.02, BRL-10]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ReportId" }]
+      responses:
+        "200":
+          description: สถานะ `certified`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`REPORT_NOT_DRAFT` รายงานรุ่นนี้รับรองหรือส่งออกแล้ว"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: REPORT_NOT_DRAFT, message: รายงานรุ่นนี้รับรองแล้ว }
+
+  /api/v1/reports/{reportId}/pdf:
+    get:
+      tags: [report]
+      operationId: downloadReportPdf
+      summary: รายงานกิจกรรมเป็น PDF จาก snapshot ของรุ่นนี้
+      description: รูปแบบหลักตาม TBD-05 พิมพ์เวลาข้อมูลบนรายงาน ข้อมูลรายบุคคลไม่เกินสิทธิ์ผู้ส่งออก (DR-06)
+      x-requirements: [P5-CFR03.01, DR-06]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ReportId" }]
+      responses:
+        "200":
+          description: ไฟล์ PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/reports/{reportId}/xlsx:
+    get:
+      tags: [report]
+      operationId: downloadReportXlsx
+      summary: ข้อมูลกิจกรรมเป็น XLSX จาก snapshot ของรุ่นนี้
+      x-requirements: [P5-CFR03.02, DR-06]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ReportId" }]
+      responses:
+        "200":
+          description: ไฟล์ XLSX
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/reports/{reportId}/export:
+    post:
+      tags: [report]
+      operationId: exportEvidencePack
+      summary: สร้างชุดหลักฐาน IF05 จากรายงานที่รับรองแล้ว และส่งเข้า P1P2
+      description: |
+        สร้าง record IF05 จาก snapshot ข้อมูลรวมเท่านั้น ไม่อ่านตารางรายบุคคล (DR-03, ADR-03)
+        source_record_id = รหัสกิจกรรม และ source_record_version = เลขรุ่นรายงาน รายงานรุ่นใหม่จึงเป็น version ใหม่ของ record เดิม
+        ขั้นตอนส่งเข้า P1P2 (ตกลงกับทีม P1+P2 22 ธ.ค. 2569 ตาม C4 Master หัวข้อ 6 และ 11)
+        1. อัปโหลดไฟล์หลักฐานแยกผ่าน `/files` ของ P1P2 ก่อน แล้วใส่ source_file_id, sha256, media_type, size_bytes ใน attachments ไม่ส่ง URL ไฟล์ละไม่เกิน 20 MB และไม่เกิน 10 ไฟล์ต่อ record
+        2. ส่ง Envelope เข้า `POST /api/v1/import-batches` ของ P1P2 ด้วย API Key ที่มี scope `imports:preview:IF05` เท่านั้น
+        3. P1P2 ตอบ Receipt สถานะ preview ระบบเก็บ Receipt ไว้ แล้วรายงานเปลี่ยนเป็น `exported`
+        4. ผู้มีสิทธิ์ฝั่ง P1P2 ตรวจ preview แล้ว commit เอง P5 ไม่เรียก commit และดูผลได้ที่ `GET /api/v1/import-batches/{id}` ของ P1P2
+        ถ้าสร้างแพ็กหรือส่งไม่สำเร็จ รายงานคงสถานะ `certified` (P5-FR06.05)
+        - ส่งไม่ถึงเพราะเครือข่าย: ผู้จัดกดส่งซ้ำ ระบบใช้ batch_id เดิม P1P2 จึงไม่รับข้อมูลซ้ำ
+        - P1P2 ตอบว่าข้อมูลมีข้อผิดพลาด: P1P2 ไม่ commit ทั้ง batch ผู้จัดแก้ข้อมูล จัดทำรายงานรุ่นใหม่ แล้วส่งเป็น batch ใหม่
+        ค่าการเชื่อมต่ออยู่ในตัวแปรแวดล้อมฝั่ง backend เท่านั้น ได้แก่ `P1P2_API_BASE_URL` และ `P1P2_API_KEY` ห้ามอยู่ใน repo หน้าเว็บ หรือ log
+        Envelope ทุกครั้งยังเปิดให้ดึงที่ `GET /api/v1/exports/activity_evidence` เป็นทางสำรอง
+        scope ของ key สำหรับอัปโหลดไฟล์ยังรอทีม P1+P2 ยืนยัน (TBD-02)
+      x-requirements: [P5-FR06.03, P5-FR06.05, DR-03, BRL-10, SI-03]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ReportId" }]
+      responses:
+        "201":
+          description: สร้างชุดหลักฐานแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidencePackRef" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`REPORT_NOT_CERTIFIED` รายงานรุ่นนี้ยังไม่ผ่านการตรวจรับรอง (P5-FR06.03)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: REPORT_NOT_CERTIFIED, message: ต้องตรวจรับรองรายงานก่อนส่งชุดหลักฐาน }
+        "500":
+          description: "`EXPORT_FAILED` สร้างแพ็กไม่สำเร็จ หรือส่งเข้า P1P2 ไม่สำเร็จ (ติดต่อไม่ได้ หรือ P1P2 ปฏิเสธ batch) สถานะรายงานไม่เปลี่ยน ส่งซ้ำได้ด้วย batch_id เดิม (P5-FR06.05)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: EXPORT_FAILED, message: ส่งออกชุดหลักฐานไม่สำเร็จ กรุณาลองใหม่ }
+
+  /api/v1/exports/activity_evidence:
+    get:
+      tags: [report]
+      operationId: exportActivityEvidence
+      summary: IF05 ทางสำรอง · P1P2 ดึงชุดหลักฐานกิจกรรมเป็น Envelope ตามช่องทางร่วม
+      description: |
+        ทางหลักคือ P5 ส่งเข้า P1P2 (ดู exportEvidencePack) ช่องนี้เป็นทางสำรอง เช่น เมื่อ P1P2 ต้องการดึงย้อนหลังหรือตรวจเทียบ
+        ตาม C4 Master V1.1 `GET /exports/{packType}` โดย packType = `activity_evidence` (SI-03)
+        ผู้เรียกใช้ `X-API-Key` scope `exports:read:activity_evidence` (P5-CFR01.05)
+        ตอบ Envelope ที่ interface_id = IF05, source_system = P5, target_system = P1P2
+        1 record ต่อรายงานที่ส่งออกแล้ว (source_record_id = รหัสกิจกรรม, source_record_version = เลขรุ่นรายงาน)
+        P1 กันซ้ำด้วย (source_system, source_record_id, source_record_version) ตามข้อตกลงร่วม
+        มีเฉพาะข้อมูลรวมระดับกิจกรรม ไม่มี student_ref ชื่อ หรือคำตอบ Reflection รายบุคคล (DR-03)
+      security:
+        - apiKey: []
+      x-requirements: [P5-FR06.03, P5-FR03.10, P5-CFR01.05, DR-03, SI-03, CON-04]
+      x-roles: [ระบบคู่เชื่อม P1+P2]
+      x-status: planned
+      parameters:
+        - { name: academic_year_id, in: query, required: false, description: กรองตาม period ค่าเริ่มต้นปีการศึกษาปัจจุบันตาม IF01, schema: { type: string }, example: AY2569 }
+        - { name: term_id, in: query, required: false, schema: { type: string } }
+        - { name: since, in: query, required: false, description: เฉพาะ record ที่ส่งออกหลังเวลานี้ (ส่วนขยายของ P5), schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Envelope IF05 (records ว่างได้เมื่อยังไม่มีรายงานที่ส่งออก)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityEvidenceEnvelope" }
+              example:
+                schema_version: "1.0"
+                interface_id: IF05
+                source_system: P5
+                target_system: P1P2
+                batch_id: P5-IF05-20270120-001
+                exported_at: "2027-01-20T09:00:00+07:00"
+                period: { academic_year_id: AY2569, term_id: "2" }
+                records:
+                  - source_record_id: P5-ACT-000123
+                    source_record_version: 2
+                    data:
+                      activity_id: P5-ACT-000123
+                      activity_name: อบรม Git สำหรับนักศึกษาปี 1
+                      activity_type: training
+                      activity_dates: ["2027-01-15"]
+                      counts_hours: true
+                      objectives: นักศึกษาใช้ Git ทำงานกลุ่มได้
+                      outcome_refs: [{ kind: PLO, code: PLO2, version: "2569.2", course_code: null }]
+                      target_count: null
+                      missing_reason: { target_count: กิจกรรมนี้ไม่ได้กำหนดจำนวนเป้าหมาย }
+                      registered: 40
+                      attended: 36
+                      reflection_received: 30
+                      outcome_result: นักศึกษาส่งงานผ่าน Pull Request ได้ 34 คน
+                      reflection_summary: ส่วนใหญ่อยากให้มีแบบฝึก merge conflict เพิ่ม
+                      certified_at: "2027-01-18T15:30:00+07:00"
+                      data_as_of: "2027-01-18T15:00:00+07:00"
+                      file_refs: [EV-000045]
+                attachments:
+                  - { source_file_id: EV-000045, sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08, media_type: application/pdf, size_bytes: 482113 }
+        "401": { $ref: "#/components/responses/PartnerUnauthenticated" }
+        "403": { $ref: "#/components/responses/PartnerForbidden" }
+        "422": { $ref: "#/components/responses/PartnerValidationError" }
+
+  /api/v1/exports/activity_evidence/{batchId}:
+    get:
+      tags: [report]
+      operationId: getActivityEvidenceBatch
+      summary: IF05 · ชุดหลักฐานของการส่งออกหนึ่งครั้ง เป็น Envelope JSON หรือแพ็กไฟล์ ZIP
+      description: |
+        ทุกครั้งที่ผู้จัดส่งออกรายงาน ระบบเก็บ Envelope ของครั้งนั้นด้วย batch_id ของตัวเอง
+        `Accept: application/json` ได้ Envelope · `Accept: application/zip` ได้แพ็กไฟล์ (Envelope + ไฟล์ใน attachments)
+        ผู้จัดดาวน์โหลดแพ็กไฟล์ส่ง P1 เองได้เมื่อคู่เชื่อมไม่พร้อม ตาม file fallback ของ C4 Master (SI-03, DEP-04)
+      security:
+        - apiKey: []
+        - session: []
+      x-requirements: [P5-FR06.03, DR-03, SI-03, DEP-04]
+      x-roles: [ระบบคู่เชื่อม P1+P2, ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters:
+        - { name: batchId, in: path, required: true, schema: { type: string }, description: batch_id ของ Envelope }
+      responses:
+        "200":
+          description: ชุดหลักฐาน
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityEvidenceEnvelope" }
+            application/zip:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/PartnerUnauthenticated" }
+        "403": { $ref: "#/components/responses/PartnerForbidden" }
+        "404": { $ref: "#/components/responses/PartnerNotFound" }
+
+  # ───────────────────────────── retention ─────────────────────────────
+  /api/v1/activities/{id}/personal-data:
+    delete:
+      tags: [retention]
+      operationId: purgePersonalData
+      summary: ลบข้อมูลรายบุคคลและไฟล์หลักฐานของกิจกรรมที่ครบระยะเก็บรักษา
+      description: |
+        ลบการลงทะเบียน การเข้าร่วม ประวัติแก้ไข คำตอบ Reflection และไฟล์หลักฐาน เก็บผู้ดำเนินการและเวลา
+        รายงานรุ่นที่รับรองแล้วคงอยู่เพราะ snapshot มีแต่ข้อมูลรวม (ADR-03) · ระยะเวลาเก็บรักษารอ TBD-06
+      x-requirements: [DR-04, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: ลบแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurgeResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`RETENTION_NOT_DUE` ยังไม่ครบระยะเก็บรักษา"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: RETENTION_NOT_DUE, message: ข้อมูลกิจกรรมนี้ยังไม่ครบระยะเก็บรักษา }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: p5_session
+      description: JWT อายุ 30 นาทีจาก /api/v1/auth/login (P5-CFR04.04, P5-N08)
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        API Key ของระบบคู่เชื่อม เก็บเป็น digest พร้อม scope ในตาราง api_keys แยกจาก JWT ของผู้ใช้ (P5-CFR01.05)
+        scope ตาม C4 Master V1.1: `reference:read`, `imports:preview:IF01`, `imports:preview:IF09`, `exports:read:activity_evidence`
+        API Key สร้าง preview ได้เท่านั้น การ commit เป็นของผู้ใช้ที่มีสิทธิ์
+
+  parameters:
+    ActivityId: { name: id, in: path, required: true, description: รหัสกิจกรรม (activities.id), schema: { type: integer, minimum: 1, maximum: 2147483647 } }
+    StudentRef: { name: studentRef, in: path, required: true, description: student_ref ของนักศึกษา, schema: { type: string } }
+    AccountRef: { name: accountRef, in: path, required: true, description: รหัสอ้างอิงบัญชี (accounts.ref), schema: { type: string } }
+    ImportBatchId: { name: id, in: path, required: true, description: import_batch_id จาก Receipt, schema: { type: string } }
+    FileId: { name: fileId, in: path, required: true, schema: { type: integer } }
+    ReportId: { name: reportId, in: path, required: true, schema: { type: integer } }
+
+  responses:
+    # ── ข้อผิดพลาดของ API ที่คุยกับระบบอื่น (/import-batches, /exports) ใช้รูปแบบ Error ของ C4 Master V1.1 ──
+    PartnerUnauthenticated:
+      description: "`API_KEY_INVALID` ไม่มีหรือผิด X-API-Key หรือ `UNAUTHENTICATED` ไม่มีเซสชันผู้ใช้ (P5-CFR01.05)"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PartnerError" }
+          example: { code: API_KEY_INVALID, message: API Key ไม่ถูกต้อง, request_id: req-7f3a90 }
+    PartnerForbidden:
+      description: "`API_KEY_SCOPE` key ไม่มี scope ของ operation นี้ หรือ `FORBIDDEN` ผู้ใช้ไม่มีสิทธิ์นำเข้า (P5-CFR01.05)"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PartnerError" }
+          example: { code: API_KEY_SCOPE, message: API Key นี้ไม่มี scope exports:read:activity_evidence, request_id: req-7f3a94 }
+    PartnerNotFound:
+      description: ไม่พบ batch ตามรหัสที่ขอ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PartnerError" }
+          example: { code: NOT_FOUND, message: ไม่พบ batch นี้, request_id: req-7f3a95 }
+    PartnerValidationError:
+      description: พารามิเตอร์ไม่ถูกต้อง
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PartnerError" }
+          example: { code: VALIDATION_ERROR, message: academic_year_id ไม่ถูกต้อง, request_id: req-7f3a96, errors: [{ field: academic_year_id, message: ไม่พบปีการศึกษานี้ }] }
+    PartnerBatchConflict:
+      description: "`BATCH_CONFLICT` source_system และ batch_id ซ้ำกับ batch ที่รับแล้ว แต่ payload ต่าง ปฏิเสธทั้ง batch ข้อมูลไม่เปลี่ยน (P5-CFR01.06)"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PartnerError" }
+          example: { code: BATCH_CONFLICT, message: "batch P1P2 / DEMO-IF01-001 เคยนำเข้าแล้วด้วยเนื้อหาอื่น", request_id: req-7f3a97 }
+    Unauthenticated:
+      description: ไม่มีเซสชัน หรือโทเคนเกิน 30 นาที (P5-CFR04.04)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: UNAUTHENTICATED, message: กรุณาเข้าสู่ระบบ }
+    Forbidden:
+      description: |
+        `FORBIDDEN` บทบาทหรือกิจกรรมนี้ไม่อยู่ในสิทธิ์ของผู้เรียก (DR-02, UI-04)
+        `API_KEY_SCOPE` API Key ไม่มี scope ของ operation นี้ (P5-CFR01.05)
+        `ORIGIN_NOT_ALLOWED` คำขอเปลี่ยนข้อมูลมาจากเว็บอื่น (P5-N08)
+        `PRIVACY_NOTICE_REQUIRED` ผู้ใช้ยังไม่กดรับทราบประกาศความเป็นส่วนตัวรุ่นปัจจุบัน (DR-07)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: FORBIDDEN, message: แก้ไขได้เฉพาะกิจกรรมที่คุณรับผิดชอบ }
+    NotFound:
+      description: ไม่พบข้อมูลตามรหัสที่ขอ หรือรหัสอยู่นอกช่วงที่ถูกต้อง
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: NOT_FOUND, message: ไม่พบกิจกรรม }
+    ValidationError:
+      description: ข้อมูลไม่ครบหรือรูปแบบไม่ถูกต้อง ช่องที่ผิดอยู่ใน `errors` (รวม JSON ที่อ่านไม่ได้)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: VALIDATION_ERROR, message: "บันทึกไม่สำเร็จ: มี 2 ช่องต้องแก้ไข", errors: { activityType: กรุณาเลือกประเภทกิจกรรม, days.0.maxHours: "ต้องเป็นจำนวนเต็ม 1–7 (ไม่เกินช่วงเวลา 09:00–16:00)" } }
+
+  schemas:
+    PartnerError:
+      type: object
+      description: |
+        รูปแบบข้อผิดพลาดของ C4 Master V1.1 ใช้กับ API ที่คุยกับระบบอื่นเท่านั้น (/import-batches, /exports)
+        `code` ใช้ชุดรหัสเดียวกับ Error · request_id ใช้ตามรอยใน log ฝั่ง P5 · errors เป็นรายแถวของแพ็ก
+      required: [code, message, request_id]
+      properties:
+        code: { $ref: "#/components/schemas/Error/properties/code" }
+        message: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              row: { type: integer, description: ลำดับ record หรือแถวในไฟล์ เริ่มที่ 1 }
+              field: { type: string }
+              message: { type: string }
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: รหัสคงที่ หน้าเว็บใช้เลือกข้อความ และกรณีทดสอบใช้ตรวจผล
+          enum:
+            - UNAUTHENTICATED
+            - INVALID_CREDENTIALS
+            - LOGIN_RATE_LIMITED
+            - FORBIDDEN
+            - PRIVACY_NOTICE_REQUIRED
+            - PRIVACY_NOTICE_OUTDATED
+            - ORIGIN_NOT_ALLOWED
+            - NOT_FOUND
+            - VALIDATION_ERROR
+            - API_KEY_INVALID
+            - API_KEY_SCOPE
+            - PACK_INVALID
+            - LIMIT_EXCEEDED
+            - BATCH_CONFLICT
+            - ACCOUNT_NOT_RECORDER
+            - DAY_HAS_ATTENDANCE
+            - REGISTRATION_DUPLICATE
+            - REGISTRATION_CLOSED
+            - REGISTRATION_FULL
+            - STUDENT_NOT_FOUND
+            - NOT_REGISTERED
+            - REASON_REQUIRED
+            - REFLECTION_NOT_ELIGIBLE
+            - REFLECTION_CLOSED
+            - FILE_TOO_LARGE
+            - FILE_TYPE_NOT_ALLOWED
+            - REPORT_NOT_DRAFT
+            - REPORT_NOT_CERTIFIED
+            - EXPORT_FAILED
+            - RETENTION_NOT_DUE
+            - INTERNAL_ERROR
+        message: { type: string, description: ข้อความภาษาไทยสำหรับแสดงผู้ใช้ }
+        errors:
+          type: object
+          description: ชื่อช่อง → ข้อความ สำหรับแสดงใต้ช่องในฟอร์ม
+          additionalProperties: { type: string }
+        details:
+          type: object
+          description: ข้อมูลเพิ่มตามรหัส เช่น ช่วงเปิดรับของ REFLECTION_CLOSED
+          additionalProperties: true
+
+    Role:
+      type: string
+      enum: [student, organizer, recorder]
+      description: นักศึกษา · ผู้จัดกิจกรรม · ผู้บันทึกการเข้าร่วม (SRS 2.3)
+
+    LoginRequest:
+      type: object
+      required: [ref, password]
+      properties:
+        ref: { type: string, minLength: 1, description: รหัสอ้างอิงบัญชี เช่น รหัสนักศึกษา }
+        password: { type: string, minLength: 1, writeOnly: true }
+
+    Account:
+      type: object
+      description: ข้อมูลผู้ใช้เท่าที่จำเป็น ไม่มีรหัสผ่านหรือค่าแฮช (DR-01)
+      required: [ref, displayName, role]
+      properties:
+        ref: { type: string }
+        displayName: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        privacyNoticeAcknowledged: { type: boolean, description: กดรับทราบประกาศรุ่นปัจจุบันแล้วหรือยัง (DR-07) }
+
+    PrivacyNotice:
+      type: object
+      required: [version, effectiveDate, content, acknowledged]
+      properties:
+        version: { type: string, example: "1.0" }
+        effectiveDate: { type: string, format: date }
+        content: { type: string, description: เนื้อหาตามมาตรา 23 (DR-08) Markdown }
+        acknowledged: { type: boolean }
+        acknowledgedAt: { type: [string, "null"], format: date-time }
+
+    PrivacyAcknowledgement:
+      type: object
+      description: บันทึกการรับทราบ เก็บเท่าที่ DR-07 กำหนด
+      required: [userRef, noticeVersion, acknowledgedAt]
+      properties:
+        userRef: { type: string }
+        noticeVersion: { type: string }
+        acknowledgedAt: { type: string, format: date-time }
+
+    RecorderGrant:
+      type: object
+      required: [accountRef, displayName, grantedBy, grantedAt]
+      properties:
+        accountRef: { type: string }
+        displayName: { type: string }
+        grantedBy: { type: string }
+        grantedAt: { type: string, format: date-time }
+
+    ActivityType:
+      type: string
+      description: อบรม · ค่าย · สัมมนา · จิตอาสา (P5-FR01.06, MD12)
+      enum: [training, camp, seminar, volunteer]
+
+    Reference:
+      type: object
+      required: [version, activityTypes, plos, courses]
+      properties:
+        version: { type: string, description: รุ่นข้อมูลอ้างอิง PLO/CLO ที่ใช้อยู่, example: "2569.2" }
+        activityTypes:
+          type: array
+          items:
+            type: object
+            required: [code, label]
+            properties:
+              code: { $ref: "#/components/schemas/ActivityType" }
+              label: { type: string, example: อบรม }
+        plos:
+          type: array
+          items: { $ref: "#/components/schemas/CodeLabel" }
+        courses:
+          type: array
+          items:
+            type: object
+            required: [code, label, clos]
+            properties:
+              code: { type: string, example: ENGSE203 }
+              label: { type: string }
+              clos: { type: array, items: { $ref: "#/components/schemas/CodeLabel" } }
+
+    CodeLabel:
+      type: object
+      required: [code, label]
+      properties:
+        code: { type: string }
+        label: { type: string }
+
+    ActivityDay:
+      type: object
+      required: [day, startsAt, endsAt]
+      properties:
+        day: { type: string, format: date }
+        startsAt: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", example: "09:00" }
+        endsAt: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", description: ต้องหลัง startsAt, example: "16:00" }
+        maxHours:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 9
+          description: ชั่วโมงสูงสุดต่อคนของวันนี้ ไม่เกินช่วงเวลาของวัน ต้องมีเมื่อ countsHours เป็น true และเป็น null เมื่อไม่นับชั่วโมง (P5-FR01.04, P5-FR01.07)
+
+    OutcomeRef:
+      type: object
+      required: [kind, code]
+      properties:
+        kind: { type: string, enum: [PLO, CLO] }
+        code: { type: string, example: PLO2 }
+        courseCode: { type: [string, "null"], description: ต้องมีเมื่อ kind เป็น CLO (P5-FR01.03) }
+        version: { type: string, readOnly: true, description: ระบบเติมรุ่นข้อมูลอ้างอิงที่ใช้ตอนบันทึก }
+
+    ActivityInput:
+      type: object
+      required: [name, goal, activityType, location, needsApproval, countsHours, days]
+      properties:
+        name: { type: string, minLength: 1 }
+        goal: { type: string, minLength: 1 }
+        activityType: { $ref: "#/components/schemas/ActivityType" }
+        location: { type: string, minLength: 1 }
+        needsApproval: { type: boolean }
+        approvalRef: { type: [string, "null"], description: เลขอ้างอิงการอนุมัติ บังคับเมื่อ needsApproval (P5-FR01.02) }
+        unitActivityCode: { type: [string, "null"], description: รหัสกิจกรรมของหน่วยงาน บังคับเมื่อ needsApproval (P5-FR01.02) }
+        countsHours: { type: boolean, description: false = กิจกรรมไม่นับชั่วโมง (P5-FR01.05) }
+        hoursCriteriaSource: { type: [string, "null"], description: แหล่งอ้างอิงเกณฑ์ บังคับเมื่อ countsHours (P5-FR01.04) }
+        capacity: { type: [integer, "null"], minimum: 1, description: null = ไม่จำกัด (P5-FR02.06) }
+        days: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ActivityDay" }, description: วันที่ห้ามซ้ำกัน }
+        outcomes: { type: array, items: { $ref: "#/components/schemas/OutcomeRef" } }
+
+    ActivityListItem:
+      type: object
+      required: [id, name, activityType, location, countsHours, registrationOpen, organizerRef, registeredCount, pendingCount]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        activityType: { $ref: "#/components/schemas/ActivityType" }
+        location: { type: string }
+        countsHours: { type: boolean }
+        capacity: { type: [integer, "null"] }
+        registrationOpen: { type: boolean }
+        organizerRef: { type: string }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        dayCount: { type: integer }
+        maxHoursPerDay: { type: [integer, "null"] }
+        startsAt: { type: string }
+        endsAt: { type: string }
+        registeredCount: { type: integer }
+        pendingCount: { type: integer, description: จำนวนแถว (ผู้ลงทะเบียน × วันกิจกรรม) ที่ยังรอตรวจสอบ }
+        pinned: { type: boolean, description: นักศึกษาคนนี้ปักหมุดไว้ (P5-FR02.08) มีเฉพาะเมื่อผู้เรียกเป็นนักศึกษา }
+
+    ActivityDetail:
+      type: object
+      required: [id, organizerRef, organizerName, name, goal, activityType, location, needsApproval, countsHours, registrationOpen, registeredCount, registered, days, outcomes]
+      properties:
+        id: { type: integer }
+        organizerRef: { type: string }
+        organizerName: { type: string }
+        name: { type: string }
+        goal: { type: string }
+        activityType: { $ref: "#/components/schemas/ActivityType" }
+        location: { type: string }
+        needsApproval: { type: boolean }
+        approvalRef: { type: [string, "null"] }
+        unitActivityCode: { type: [string, "null"] }
+        countsHours: { type: boolean }
+        hoursCriteriaSource: { type: [string, "null"] }
+        capacity: { type: [integer, "null"] }
+        registrationOpen: { type: boolean }
+        registeredCount: { type: integer }
+        registered: { type: boolean, description: ผู้เรียกลงทะเบียนกิจกรรมนี้แล้วหรือไม่ }
+        days: { type: array, items: { $ref: "#/components/schemas/ActivityDay" } }
+        outcomes: { type: array, items: { $ref: "#/components/schemas/OutcomeRef" } }
+
+    IdResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+
+    Registration:
+      type: object
+      required: [studentRef, displayName, registeredAt]
+      properties:
+        studentRef: { type: string }
+        displayName: { type: string }
+        registeredAt: { type: string, format: date-time }
+
+    EntryStatus:
+      type: string
+      enum: [pending, verified]
+      description: รอตรวจสอบ · ตรวจสอบแล้ว (SRS ตารางที่ 1 นิยามสถานะรายการชั่วโมง)
+
+    AttendanceInput:
+      type: object
+      required: [attended, evidence]
+      properties:
+        attended: { type: boolean }
+        evidence: { type: string, minLength: 1, maxLength: 200, description: หลักฐานอ้างอิง (BRL-04) }
+        hours: { type: integer, minimum: 0, maximum: 9, description: 0 หรือ 1–maxHours ของวันนั้น ไม่เข้าร่วมต้องเป็น 0 · กิจกรรมไม่นับชั่วโมงระบบใช้ 0 }
+        reason: { type: string, maxLength: 500, description: บังคับเมื่อแก้รายการที่ตรวจสอบแล้ว (P5-FR03.03) }
+
+    AttendanceRow:
+      type: object
+      required: [studentRef, displayName, status]
+      properties:
+        studentRef: { type: string }
+        displayName: { type: string }
+        attended: { type: [boolean, "null"] }
+        evidence: { type: [string, "null"] }
+        hours: { type: [integer, "null"], description: null เมื่อยังรอตรวจสอบ }
+        status: { $ref: "#/components/schemas/EntryStatus" }
+
+    AttendanceSheet:
+      type: object
+      required: [day, countsHours, rows]
+      properties:
+        day: { type: string, format: date }
+        countsHours: { type: boolean }
+        maxHours: { type: [integer, "null"] }
+        rows: { type: array, items: { $ref: "#/components/schemas/AttendanceRow" } }
+
+    AttendanceChange:
+      type: object
+      required: [studentRef, day, old, new, reason, changedBy, changedAt]
+      properties:
+        studentRef: { type: string }
+        day: { type: string, format: date }
+        old: { $ref: "#/components/schemas/AttendanceValue" }
+        new: { $ref: "#/components/schemas/AttendanceValue" }
+        reason: { type: string }
+        changedBy: { type: string }
+        changedAt: { type: string, format: date-time }
+
+    AttendanceValue:
+      type: object
+      required: [attended, evidence, hours]
+      properties:
+        attended: { type: boolean }
+        evidence: { type: string }
+        hours: { type: integer }
+
+    MyHours:
+      type: object
+      required: [totalHours, pendingCount, rows]
+      properties:
+        totalHours: { type: integer, description: รวมเฉพาะแถว verified ของกิจกรรมที่นับชั่วโมง }
+        pendingCount: { type: integer }
+        from: { type: string, format: date, description: ช่วงที่ใช้รวมยอด (planned) }
+        to: { type: string, format: date }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [activityId, activityName, countsHours, day, status]
+            properties:
+              activityId: { type: integer }
+              activityName: { type: string }
+              countsHours: { type: boolean, description: false = แสดง "เข้าร่วม (ไม่นับชั่วโมง)" (P5-FR03.10) }
+              day: { type: string, format: date }
+              attended: { type: [boolean, "null"] }
+              evidence: { type: [string, "null"] }
+              hours: { type: [integer, "null"] }
+              status: { $ref: "#/components/schemas/EntryStatus" }
+
+    HoursSummary:
+      type: object
+      required: [from, to, students]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        students:
+          type: array
+          items:
+            type: object
+            required: [studentRef, displayName, verifiedHours, pendingCount]
+            properties:
+              studentRef: { type: string }
+              displayName: { type: string }
+              verifiedHours: { type: integer }
+              pendingCount: { type: integer }
+
+    ReflectionSetup:
+      type: object
+      required: [questions, opensAt, closesAt]
+      properties:
+        questions: { type: array, minItems: 3, maxItems: 3, items: { type: string, minLength: 1, maxLength: 500 } }
+        opensAt: { type: string, format: date-time, description: ต้องไม่ก่อนจบกิจกรรม (P5-FR04.02) }
+        closesAt: { type: string, format: date-time, description: ต้องหลัง opensAt }
+
+    ReflectionForm:
+      type: object
+      required: [questionSetVersion, questions, opensAt, closesAt, open]
+      properties:
+        questionSetVersion: { type: integer }
+        questions: { type: array, minItems: 3, maxItems: 3, items: { type: string } }
+        opensAt: { type: string, format: date-time }
+        closesAt: { type: string, format: date-time }
+        open: { type: boolean, description: ตอนนี้อยู่ในช่วงเปิดรับหรือไม่ }
+        myAnswer: { oneOf: [{ $ref: "#/components/schemas/ReflectionAnswer" }, { type: "null" }], description: มีเฉพาะเมื่อผู้เรียกเป็นนักศึกษา }
+
+    ReflectionAnswerInput:
+      type: object
+      required: [answers]
+      properties:
+        answers: { type: array, minItems: 3, maxItems: 3, items: { type: string, maxLength: 2000 } }
+
+    ReflectionAnswer:
+      type: object
+      required: [studentRef, status]
+      properties:
+        studentRef: { type: string }
+        displayName: { type: string }
+        status: { type: string, enum: [submitted, not_submitted], description: ส่งแล้ว · ยังไม่ได้ส่ง (P5-FR04.06) }
+        questionSetVersion: { type: [integer, "null"] }
+        answers: { type: [array, "null"], items: { type: string } }
+        updatedAt: { type: [string, "null"], format: date-time }
+
+    ActivitySummary:
+      type: object
+      required: [activityId, countsHours, registeredCount, attendedCount, reflectionCount, pendingCount]
+      properties:
+        activityId: { type: integer }
+        countsHours: { type: boolean }
+        registeredCount: { type: integer }
+        attendedCount: { type: [integer, "null"], description: null = ยังไม่มีการบันทึกการเข้าร่วม (P5-FR05.05) }
+        reflectionCount: { type: [integer, "null"], description: null = ยังไม่เปิดรับ Reflection }
+        pendingCount: { type: integer }
+        totalVerifiedHours: { type: [integer, "null"], description: null เมื่อกิจกรรมไม่นับชั่วโมง }
+        outcome: { oneOf: [{ $ref: "#/components/schemas/ActivityOutcome" }, { type: "null" }] }
+
+    ActivityOutcome:
+      type: object
+      required: [result, improvement]
+      properties:
+        result: { type: string, minLength: 1, maxLength: 2000, description: ผลตามเป้าหมาย }
+        improvement: { type: string, maxLength: 2000, description: ข้อเสนอปรับปรุง }
+
+    EvidenceFile:
+      type: object
+      required: [id, activityId, name, mimeType, size, uploadedBy, uploadedAt]
+      properties:
+        id: { type: integer }
+        activityId: { type: integer }
+        name: { type: string }
+        mimeType: { type: string }
+        size: { type: integer, description: ไบต์ }
+        sha256: { type: string }
+        note: { type: [string, "null"] }
+        uploadedBy: { type: string }
+        uploadedAt: { type: string, format: date-time }
+
+    ReportStatus:
+      type: string
+      enum: [draft, certified, exported]
+      description: ร่าง · ตรวจรับรองแล้ว · ส่งออกแล้ว (SRS 3.5)
+
+    ReportVersion:
+      type: object
+      required: [id, activityId, version, status, dataAsOf, checksum, createdAt]
+      properties:
+        id: { type: integer }
+        activityId: { type: integer }
+        version: { type: integer, description: เลขรุ่นในกิจกรรม เริ่มที่ 1 }
+        status: { $ref: "#/components/schemas/ReportStatus" }
+        dataAsOf: { type: string, format: date-time, description: เวลาของข้อมูลใน snapshot พิมพ์บนรายงาน }
+        checksum: { type: string, description: SHA-256 ของ snapshot }
+        snapshot: { type: object, additionalProperties: true, description: ข้อมูลรวมที่ใช้สร้าง PDF XLSX และ IF05 ไม่มีข้อมูลรายบุคคล (ADR-03) }
+        certifiedBy: { type: [string, "null"] }
+        certifiedAt: { type: [string, "null"], format: date-time }
+        exportedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    EvidencePackRef:
+      type: object
+      required: [batchId, reportId, sourceRecordId, sourceRecordVersion, exportedAt]
+      properties:
+        batchId: { type: string, description: batch_id ของ Envelope ที่สร้างในการส่งออกครั้งนี้ }
+        reportId: { type: integer }
+        sourceRecordId: { type: string, example: P5-ACT-000123 }
+        sourceRecordVersion: { type: integer, description: เท่ากับเลขรุ่นรายงาน }
+        exportedAt: { type: string, format: date-time }
+        partnerReceipt: { $ref: "#/components/schemas/Receipt", description: Receipt ที่ P1P2 ตอบกลับเมื่อรับ batch }
+
+    # ── แพ็กข้อมูลตามช่องทางร่วม C4 Master V1.1 (contracts/openapi_common_v1.json) ──
+    Period:
+      type: object
+      required: [academic_year_id]
+      properties:
+        academic_year_id: { type: string, example: AY2569 }
+        term_id: { type: [string, "null"], example: "1" }
+
+    Attachment:
+      type: object
+      required: [source_file_id, sha256, media_type, size_bytes]
+      properties:
+        source_file_id: { type: string }
+        sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        media_type: { type: string, example: application/pdf }
+        size_bytes: { type: integer, minimum: 0, description: ไม่เกิน 20 MB ต่อไฟล์ }
+        local_file_id: { type: string, description: รหัสไฟล์ฝั่งผู้รับหลังรับไฟล์แล้ว }
+      description: ไฟล์อัปโหลดแยกผ่าน /files ของผู้รับก่อนส่ง batch ไม่ส่ง URL ผู้รับจับคู่ source_file_id เป็นรหัสไฟล์ของตัวเอง
+
+    Record:
+      type: object
+      required: [source_record_id, source_record_version, data]
+      additionalProperties: false
+      properties:
+        source_record_id: { type: string }
+        source_record_version: { type: integer, minimum: 1, description: คนละเรื่องกับ schema_version }
+        data: { type: object, additionalProperties: true, description: ข้อมูลของแต่ละ interface ข้อมูลที่ขาดใช้ null พร้อม missing_reason ห้ามใช้ 0 แทน }
+
+    Envelope:
+      type: object
+      description: แพ็กกลางของทุก interface ตาม C4 Master V1.1 หัวข้อ 6 · P5 รับ IF01 และ IF09 ด้วยรูปแบบนี้
+      required: [schema_version, interface_id, source_system, target_system, batch_id, exported_at, period, records, attachments]
+      additionalProperties: false
+      properties:
+        schema_version: { type: string, enum: ["1.0"] }
+        interface_id: { type: string, enum: [IF01, IF02, IF03, IF04, IF05, IF06, IF07, IF08, IF09] }
+        source_system: { type: string, example: P1P2 }
+        target_system: { type: string, example: P5 }
+        batch_id: { type: string }
+        exported_at: { type: string, format: date-time }
+        period: { $ref: "#/components/schemas/Period" }
+        records: { type: array, maxItems: 5000, items: { $ref: "#/components/schemas/Record" } }
+        attachments: { type: array, items: { $ref: "#/components/schemas/Attachment" } }
+
+    ActivityEvidenceEnvelope:
+      type: object
+      description: |
+        IF05 ชุดหลักฐานกิจกรรมจาก P5 ถึง P1+P2 คือ Envelope ที่ records[].data เป็น ActivityEvidenceData
+        มีเฉพาะข้อมูลรวมระดับกิจกรรมตาม DR-03 · ฟิลด์ใน data ยังเป็นร่างจนกว่าจะตกลงกับ P1+P2 (TBD-02)
+      required: [schema_version, interface_id, source_system, target_system, batch_id, exported_at, period, records, attachments]
+      additionalProperties: false
+      properties:
+        schema_version: { type: string, enum: ["1.0"] }
+        interface_id: { type: string, const: IF05 }
+        source_system: { type: string, const: P5 }
+        target_system: { type: string, const: P1P2 }
+        batch_id: { type: string }
+        exported_at: { type: string, format: date-time }
+        period: { $ref: "#/components/schemas/Period" }
+        records:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            required: [source_record_id, source_record_version, data]
+            additionalProperties: false
+            properties:
+              source_record_id: { type: string, description: รหัสกิจกรรมของ P5 }
+              source_record_version: { type: integer, minimum: 1, description: เลขรุ่นรายงานที่รับรองแล้ว (ADR-03) }
+              data: { $ref: "#/components/schemas/ActivityEvidenceData" }
+        attachments: { type: array, items: { $ref: "#/components/schemas/Attachment" }, description: ไฟล์หลักฐานที่ผู้จัดเลือก }
+
+    ActivityEvidenceData:
+      type: object
+      description: |
+        ฟิลด์ตาม C4 Master (activity_id, objectives, registration/attendance/reflection counts) และ DR-03
+        แยกจำนวนลงทะเบียน เข้าร่วม และตอบ Reflection ไม่อ้างว่าเข้าร่วมแล้วบรรลุ PLO (BRL-09)
+        ห้ามมี student_ref ชื่อ หรือคำตอบ Reflection รายบุคคล
+        required เท่ากับตัวอย่าง IF05_example.json ของ Master เพื่อให้ fixture ของ P1 ผ่าน ฟิลด์อื่น P5 ส่งเสมอ
+      required: [activity_id, registered, attended, reflection_received]
+      additionalProperties: false
+      properties:
+        activity_id: { type: string }
+        activity_name: { type: string }
+        activity_type: { $ref: "#/components/schemas/ActivityType" }
+        activity_dates: { type: array, items: { type: string, format: date } }
+        counts_hours: { type: boolean, description: false = กิจกรรมไม่นับชั่วโมง แสดงแยก (P5-FR03.10) }
+        objectives: { type: string, description: เป้าหมายของกิจกรรม }
+        outcome_refs:
+          type: array
+          items:
+            type: object
+            required: [kind, code, version]
+            properties:
+              kind: { type: string, enum: [PLO, CLO] }
+              code: { type: string }
+              version: { type: string }
+              course_code: { type: [string, "null"] }
+        target_count: { type: [integer, "null"], minimum: 1, description: จำนวนเป้าหมาย Master ไม่บังคับ ถ้าไม่มีให้ใส่ null พร้อม missing_reason ห้ามใส่ 0 แทนค่าที่ไม่มี }
+        registered: { type: integer, minimum: 0 }
+        attended: { type: integer, minimum: 0 }
+        reflection_received: { type: [integer, "null"], minimum: 0, description: null พร้อม missing_reason เมื่อยังไม่เปิดรับ Reflection }
+        outcome_result: { type: [string, "null"], description: ผลตามเป้าหมาย (P5-FR05.04) }
+        reflection_summary: { type: [string, "null"], description: สรุปที่ผู้จัดเขียน ไม่ใช่คำตอบรายบุคคล }
+        certified_at: { type: string, format: date-time }
+        data_as_of: { type: string, format: date-time }
+        file_refs: { type: array, maxItems: 10, items: { type: string }, description: source_file_id ใน attachments ไม่เกิน 10 ไฟล์ต่อ record }
+        missing_reason: { type: object, additionalProperties: { type: string }, description: ชื่อฟิลด์ที่เป็น null → เหตุผล }
+
+    Receipt:
+      type: object
+      description: ผลรับ batch ตาม C4 Master V1.1 (Receipt) เพิ่ม sample สำหรับหน้า preview ของ P5
+      required: [import_batch_id, status, accepted_count, rejected_count]
+      properties:
+        import_batch_id: { type: string }
+        status: { type: string, enum: [preview, committed, rejected] }
+        accepted_count: { type: integer }
+        rejected_count: { type: integer }
+        checksum: { type: string, description: ผู้รับคำนวณจาก canonical JSON เอง }
+        committed_at: { type: [string, "null"], format: date-time }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              row: { type: integer }
+              field: { type: string }
+              message: { type: string }
+        sample: { type: array, maxItems: 20, items: { type: object, additionalProperties: true }, description: "ตัวอย่าง records[].data ก่อนยืนยัน (P5-CFR01.02)" }
+
+    PurgeResult:
+      type: object
+      required: [activityId, deletedBy, deletedAt, counts]
+      properties:
+        activityId: { type: integer }
+        deletedBy: { type: string }
+        deletedAt: { type: string, format: date-time }
+        counts:
+          type: object
+          properties:
+            registrations: { type: integer }
+            attendance: { type: integer }
+            reflectionAnswers: { type: integer }
+            evidenceFiles: { type: integer }
