@@ -37,7 +37,7 @@ const record = (ref: string, id: number, day: string, student: string, body: obj
 
 beforeAll(async () => {
   db = await testDb();
-  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: 'test-secret-at-least-32-characters-long', webOrigin: ORIGIN });
+  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: 'test-secret-at-least-32-characters-long', webOrigin: ORIGIN, eticket: true });
 });
 beforeEach(() => db.query('TRUNCATE activities CASCADE'));
 afterAll(() => db.end());
@@ -131,6 +131,13 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     expect(sheet.body.rows[0]).toMatchObject({ attended: true, hours: 0, status: 'verified' });
   });
 
+  it('answers 409, not 500, when a day that counts hours has no max hours', async () => {
+    const id = await activity();
+    await register(S1, id);
+    await db.query('UPDATE activity_days SET max_hours = NULL WHERE activity_id = $1', [id]);
+    expect((await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 1 })).status).toBe(409);
+  });
+
   it('needs a reason to change a verified row and keeps the history (FR03.03)', async () => {
     const id = await activity();
     await register(S1, id);
@@ -138,6 +145,9 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     const noReason = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4 });
     expect(noReason.status).toBe(400);
     expect(noReason.body.errors.reason).toBeTruthy();
+    const tooLong = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4, reason: 'ก'.repeat(501) });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.errors.reason).toBe('ไม่เกิน 500 ตัวอักษร');
     expect((await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4, reason: 'ออกก่อน 14:00' })).status).toBe(200);
     const { rows } = await db.query('SELECT old_hours, new_hours, reason, changed_by FROM attendance_history');
     expect(rows).toEqual([{ old_hours: 6, new_hours: 4, reason: 'ออกก่อน 14:00', changed_by: 'T001' }]);

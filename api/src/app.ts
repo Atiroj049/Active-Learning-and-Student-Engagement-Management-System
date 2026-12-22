@@ -17,9 +17,9 @@ import { AttendanceService } from './modules/attendance/attendance.service.js';
 import { attendanceRouter, myHoursRouter } from './modules/attendance/attendance.controller.js';
 import { referenceRouter } from './modules/reference/reference.controller.js';
 
-type AppConfig = { db: Db; accountSource: AccountSource; jwtSecret: string; webOrigin: string };
+type AppConfig = { db: Db; accountSource: AccountSource; jwtSecret: string; webOrigin: string; eticket?: boolean };
 
-export function createApp({ db, accountSource, jwtSecret, webOrigin }: AppConfig) {
+export function createApp({ db, accountSource, jwtSecret, webOrigin, eticket = false }: AppConfig) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
@@ -39,7 +39,7 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin }: AppConfig
   app.use('/api/v1/reference', requireAuth(auth), referenceRouter());
   const activityRepo = new ActivityRepository(db);
   const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, jwtSecret);
-  app.use('/api/v1/activities/:id', requireAuth(auth), registrationRouter(new RegistrationService(new RegistrationRepository(db))), attendanceRouter(attendance));
+  app.use('/api/v1/activities/:id', requireAuth(auth), registrationRouter(new RegistrationService(new RegistrationRepository(db))), attendanceRouter(attendance, eticket));
   app.use('/api/v1/activities', requireAuth(auth), activityRouter(new ActivityService(activityRepo)));
   app.use('/api/v1/me', requireAuth(auth), myHoursRouter(attendance));
   app.use(errorHandler);

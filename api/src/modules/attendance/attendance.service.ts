@@ -6,6 +6,13 @@ import { signTicket, verifyTicket } from './ticket.js';
 
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
+// 0 when the activity does not count hours (CR-6)
+function maxHoursOf(info: { maxHours: number | null; countsHours: boolean }) {
+  if (!info.countsHours) return 0;
+  if (!info.maxHours) throw new HttpError(409, 'วันกิจกรรมนี้ยังไม่ได้กำหนดชั่วโมงสูงสุด ให้แก้ไขกิจกรรมก่อน');
+  return info.maxHours;
+}
+
 export class AttendanceService {
   constructor(private repo: AttendanceRepository, private activities: ActivityRepository, private ticketSecret: string) {}
 
@@ -24,15 +31,17 @@ export class AttendanceService {
     const evidence = typeof b.evidence === 'string' ? b.evidence.trim() : '';
     if (!evidence) errors.evidence = 'กรุณาระบุหลักฐานอ้างอิง';
     else if (evidence.length > 200) errors.evidence = 'ไม่เกิน 200 ตัวอักษร';
+    const reason = typeof b.reason === 'string' ? b.reason.trim() : '';
+    if (reason.length > 500) errors.reason = 'ไม่เกิน 500 ตัวอักษร';
     if (typeof b.attended !== 'boolean') errors.attended = 'กรุณาเลือกการเข้าร่วม';
     // CR-6: an activity that does not count hours stores 0. FR03.02/03.07: 0 or a whole number 1..max of that day.
+    const max = maxHoursOf(info);
     const hours = info.countsHours ? b.hours : 0;
     if (info.countsHours) {
-      if (!Number.isInteger(hours) || (hours as number) < 0 || (hours as number) > info.maxHours!) errors.hours = `ต้องเป็นจำนวนเต็ม 0 หรือ 1–${info.maxHours}`;
+      if (!Number.isInteger(hours) || (hours as number) < 0 || (hours as number) > max) errors.hours = `ต้องเป็นจำนวนเต็ม 0 หรือ 1–${max}`;
       else if (b.attended === false && hours !== 0) errors.hours = 'ไม่เข้าร่วมต้องเป็น 0 ชั่วโมง';
     }
     if (Object.keys(errors).length) throw new HttpError(400, `บันทึกไม่สำเร็จ: มี ${Object.keys(errors).length} ช่องต้องแก้ไข`, errors);
-    const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 500) : '';
     const entry: Entry = { attended: b.attended as boolean, evidence, hours: hours as number };
     const result = await this.repo.save(activityId, studentRef, day, entry, by, reason);
     if (result === 'reason_required') throw new HttpError(400, 'แก้รายการที่ตรวจสอบแล้วต้องระบุเหตุผล', { reason: 'กรุณาระบุเหตุผลก่อนบันทึกการแก้ไข' });
@@ -57,12 +66,13 @@ export class AttendanceService {
       throw new HttpError(409, `ไม่ใช่ E-ticket ของกิจกรรมนี้: QR นี้เป็นของ “${name ?? 'กิจกรรมอื่น'}” ตรวจว่าเลือกกิจกรรมถูกหรือไม่`, undefined, 'other_activity');
     }
     if (!(await this.repo.isRegistered(activityId, t.studentRef))) throw new HttpError(404, 'นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้แล้ว', undefined, 'not_registered');
-    const hours = info.countsHours ? info.maxHours! : 0;
+    const hours = maxHoursOf(info);
     const now = bangkokTime(new Date());
     const { inserted, recordedAt } = await this.repo.scanCheckIn(activityId, t.studentRef, day, { attended: true, evidence: `สแกน E-ticket ${now}`, hours }, by);
     return { result: inserted ? 'checked_in' : 'duplicate', studentRef: t.studentRef, displayName: await this.repo.displayName(t.studentRef), hours, recordedAt };
   }
 
+  // shortcut: an undo leaves no history (who, when, why), add it before E-ticket (CR-8) is turned on
   async undoScan(by: string, activityId: number, day: string, studentRef: string) {
     await this.mustRecord(by, activityId);
     await this.dayInfo(activityId, day);

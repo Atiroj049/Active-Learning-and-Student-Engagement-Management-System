@@ -120,8 +120,8 @@
 - **กติกาการรวมโค้ด (ใช้ทุก Sprint):**
   1. ไม่ push โค้ดเข้า `main` โดยตรง ให้ทำใน branch แยกแล้วเปิด pull request
   2. ต้องมีเพื่อนรีวิวและกด Approve อย่างน้อย 1 คน ทีม T07 มีสมาชิกคนเดียว ผู้รีวิวจึงเป็นเพื่อนจากทีมอื่นในวิชา ENGSE601 ซึ่งรีวิวและแสดงความเห็นเท่านั้น ไม่ push โค้ด
-  3. ผลตรวจ `lint` และ `test` ต้องผ่านก่อน merge ถ้าไม่ผ่านให้แก้ใน branch เดิม
-  4. ตอบหรือแก้ความเห็นของผู้รีวิวให้ครบก่อน merge
-- **CI ที่รันทุก pull request:** [`.github/workflows/lint.yml`](.github/workflows/lint.yml) รัน ESLint กับโค้ดใน `api/` และ `web/` และรันชุดทดสอบ API กับ PostgreSQL 16
+  3. ผลตรวจ `lint`, `test` และ `web` ต้องผ่านก่อน merge ถ้าไม่ผ่านให้แก้ใน branch เดิม
+  4. ผู้รีวิวใส่ป้ายหน้าความเห็น ได้แก่ `[ต้องแก้]` `[ถาม]` `[เสนอ]` เจ้าของ pull request ตอบหรือแก้ให้ครบ และกด Resolve conversation ของความเห็นในโค้ดก่อน merge
+- **CI ที่รันทุก pull request:** [`.github/workflows/lint.yml`](.github/workflows/lint.yml) รัน ESLint กับโค้ดใน `api/` และ `web/` รันชุดทดสอบ API กับ PostgreSQL 16 และ build เว็บ
 - **แจ้งข้อบกพร่อง:** เปิด GitHub Issue ติดป้าย `type:defect` และความรุนแรงหนึ่งป้าย ได้แก่ `severity:critical`, `severity:major` หรือ `severity:minor` ระบุขั้นตอนทำซ้ำ ผลที่คาดหวัง ผลที่เกิดขึ้นจริง และหลักฐานจากข้อมูลทดสอบ
 - **รุ่นของเอกสาร:** ใช้ Git tag เช่น `srs-v1.0` และ `srs-v1.1` เพื่อระบุ commit ของเอกสารแต่ละฉบับ เมื่อแก้ SRS ให้ปรับ RTM และประวัติการแก้ไขในรอบเดียวกัน

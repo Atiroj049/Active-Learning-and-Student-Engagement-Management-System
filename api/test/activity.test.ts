@@ -92,6 +92,37 @@ describe('POST /api/v1/activities', () => {
     expect(Object.keys(res.body.errors)).toEqual(expect.arrayContaining(['days', 'outcomes']));
   });
 
+  it('names every unknown code, and refuses repeated or malformed outcomes', async () => {
+    const outcomes = async (value: unknown) => (await create({ ...valid(), outcomes: value })).body.errors?.outcomes;
+    expect(await outcomes([{ kind: 'PLO', code: 'PLO99' }, { kind: 'CLO', code: 'CLO99', courseCode: 'ENGSE203' }])).toMatch(/PLO99, ENGSE203 CLO99/);
+    expect(await outcomes([{ kind: 'PLO', code: 'PLO2' }, { kind: 'PLO', code: 'PLO2' }])).toMatch(/ซ้ำ/);
+    expect(await outcomes('PLO2')).toBeTruthy();
+  });
+
+  it('keeps "enter a valid date" when two days are both blank, and still catches real repeats', async () => {
+    const day = (d: string) => ({ ...valid().days[0], day: d });
+    expect((await create({ ...valid(), days: [day(''), day('')] })).body.errors['days.1.day']).toMatch(/ให้ถูกต้อง/);
+    expect((await create({ ...valid(), days: [day('2027-01-15'), day('2027-01-15')] })).body.errors['days.1.day']).toMatch(/ซ้ำ/);
+  });
+
+  it('reports a missing start time, a missing countsHours and oversized input on their own fields', async () => {
+    const start = await create({ ...valid(), days: [{ ...valid().days[0], startsAt: '' }] });
+    expect(Object.keys(start.body.errors)).toEqual(['days.0.startsAt']);
+    expect((await create({ ...valid(), countsHours: undefined })).body.errors).toHaveProperty('countsHours');
+    expect((await create({ ...valid(), name: 'ก'.repeat(201) })).body.errors).toHaveProperty('name');
+    expect((await create({ ...valid(), capacity: 3_000_000_000 })).body.errors).toHaveProperty('capacity');
+    const days = Array.from({ length: 61 }, (_, i) => ({ ...valid().days[0], day: new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10) }));
+    expect((await create({ ...valid(), days })).body.errors).toHaveProperty('days');
+  });
+
+  it('keeps the deferred E-ticket routes (CR-8) off by default', async () => {
+    const id = (await create(valid())).body.id;
+    expect((await request(app).get(`/api/v1/activities/${id}/ticket`).set('Cookie', await cookieFor('6512345678'))).status).toBe(404);
+    const scan = await request(app).post(`/api/v1/activities/${id}/attendance/2027-01-15/scan`).set('Origin', ORIGIN).set('Cookie', await cookieFor('T001')).send({ token: 'x' });
+    expect(scan.status).toBe(404);
+    expect(scan.body.code).toBeUndefined();
+  });
+
   it('rejects a capacity below 1 but allows no limit (FR02.06)', async () => {
     expect((await create({ ...valid(), capacity: 0 })).body.errors).toHaveProperty('capacity');
     expect((await create({ ...valid(), capacity: null })).status).toBe(201);

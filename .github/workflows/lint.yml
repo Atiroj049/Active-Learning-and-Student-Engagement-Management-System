@@ -24,7 +24,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: se_p5_app
-          POSTGRES_PASSWORD: p5dev
+          POSTGRES_PASSWORD: p5dev # dummy password for this throwaway CI database
           POSTGRES_DB: se_p5_test
         ports:
           - 5432:5432
@@ -42,3 +42,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build # also type-checks

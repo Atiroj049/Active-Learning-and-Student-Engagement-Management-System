@@ -6,7 +6,7 @@ import type { AttendanceService } from './attendance.service.js';
 const me = (res: { locals: Record<string, unknown> }) => (res.locals.account as Account).ref;
 
 // Mounted under /api/v1/activities/:id
-export function attendanceRouter(attendance: AttendanceService): Router {
+export function attendanceRouter(attendance: AttendanceService, eticket: boolean): Router {
   const router = Router({ mergeParams: true });
   router.get('/attendance', async (req, res) => {
     res.json(await attendance.sheet(me(res), Number((req.params as { id?: string }).id), String(req.query.day ?? '')));
@@ -15,6 +15,7 @@ export function attendanceRouter(attendance: AttendanceService): Router {
     await attendance.record(me(res), Number((req.params as { id?: string }).id), req.params.day, req.params.studentRef, req.body);
     res.json({ saved: true });
   });
+  if (!eticket) return router; // CR-8 is deferred: scan and ticket routes answer 404 unless turned on
   router.post('/attendance/:day/scan', async (req, res) => {
     const out = await attendance.scan(me(res), Number((req.params as { id?: string }).id), req.params.day, req.body?.token);
     res.status(out.result === 'checked_in' ? 201 : 200).json(out);

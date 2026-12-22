@@ -22,5 +22,5 @@ if (kind !== 'local') throw new Error(`ACCOUNT_SOURCE=${kind} is not supported y
 const accountSource: AccountSource = new LocalAccountSource(db);
 
 const port = Number(process.env.PORT ?? 3005);
-createApp({ db, accountSource, jwtSecret, webOrigin: required('WEB_ORIGIN') })
+createApp({ db, accountSource, jwtSecret, webOrigin: required('WEB_ORIGIN'), eticket: process.env.ENABLE_ETICKET === 'true' })
   .listen(port, () => console.log(`P5 API on http://localhost:${port}`));
