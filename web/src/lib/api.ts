@@ -1,0 +1,66 @@
+export type Role = "student" | "organizer" | "recorder";
+export type Account = { ref: string; displayName: string; role: Role };
+
+export const ROLE_LABEL: Record<Role, string> = {
+  student: "นักศึกษา",
+  organizer: "ผู้จัดกิจกรรม",
+  recorder: "ผู้บันทึกการเข้าร่วม",
+};
+
+export type ActivitySummary = {
+  id: number; name: string; activityType: string; location: string; countsHours: boolean;
+  capacity: number | null; registrationOpen: boolean; organizerRef: string;
+  firstDay: string | null; lastDay: string | null; dayCount: number; maxHoursPerDay: number | null;
+  startsAt: string | null; endsAt: string | null; registeredCount: number; pendingCount: number;
+};
+export type ActivityDay = { day: string; startsAt: string; endsAt: string; maxHours: number | null };
+export type Outcome = { kind: "PLO" | "CLO"; code: string; version: string; courseCode: string | null };
+export type Activity = {
+  id: number; organizerRef: string; organizerName: string; name: string; goal: string; activityType: string;
+  location: string; needsApproval: boolean; approvalRef: string | null; unitActivityCode: string | null;
+  countsHours: boolean; hoursCriteriaSource: string | null; capacity: number | null; registrationOpen: boolean;
+  registeredCount: number; registered: boolean; days: ActivityDay[]; outcomes: Outcome[];
+};
+// One row per (activity, student, activity day): no saved row yet = รอตรวจสอบ (pending)
+export type AttendanceRow = {
+  studentRef: string; displayName: string; attended: boolean | null; evidence: string | null;
+  hours: number | null; status: "pending" | "verified"; source: "manual" | "scan" | null;
+};
+export type Ticket = {
+  token: string; studentRef: string; displayName: string;
+  days: { day: string; attended: boolean | null; source: "manual" | "scan" | null; recordedAt: string | null; status: "pending" | "verified" }[];
+};
+export type ScanResult = { result: "checked_in" | "duplicate"; studentRef: string; displayName: string; hours: number; recordedAt: string };
+export type AttendanceSheet = { day: string; maxHours: number | null; countsHours: boolean; rows: AttendanceRow[] };
+export type MyHours = {
+  totalHours: number; pendingCount: number;
+  rows: { activityId: number; activityName: string; countsHours: boolean; day: string; attended: boolean | null; hours: number | null; status: "pending" | "verified" }[];
+};
+export const isFull = (a: { capacity: number | null; registeredCount: number }) => a.capacity !== null && a.registeredCount >= a.capacity;
+export type Reference = {
+  version: string;
+  activityTypes: { code: string; label: string }[];
+  plos: { code: string; label: string }[];
+  courses: { code: string; label: string; clos: { code: string; label: string }[] }[];
+};
+
+// Same-origin call to the Express API (ADR-01); a 401 sends the user back to the login page.
+export async function api<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
+  const res = await fetch(`/api/v1${path}`, {
+    ...init,
+    headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+  });
+  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/login")) window.location.replace("/login");
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, data: data as T };
+}
+
+const thaiDate = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const thaiDay = new Intl.DateTimeFormat("th-TH", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+export const formatDate = (iso: string) => thaiDate.format(new Date(`${iso}T00:00:00Z`));
+export const formatDayLong = (iso: string) => thaiDay.format(new Date(`${iso}T00:00:00Z`));
+export function formatRange(first: string | null, last: string | null) {
+  if (!first) return "—";
+  return first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last!)}`;
+}
