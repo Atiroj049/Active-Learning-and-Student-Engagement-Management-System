@@ -1,0 +1,90 @@
+import { HttpError } from '../../http-error.js';
+import type { ActivityRepository } from '../activity/activity.repository.js';
+import { isId } from '../activity/activity.service.js';
+import { bangkokTime, type AttendanceRepository, type Entry } from './attendance.repository.js';
+import { signTicket, verifyTicket } from './ticket.js';
+
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+export class AttendanceService {
+  constructor(private repo: AttendanceRepository, private activities: ActivityRepository, private ticketSecret: string) {}
+
+  async sheet(by: string, activityId: number, day: string) {
+    await this.mustRecord(by, activityId);
+    const info = await this.dayInfo(activityId, day);
+    return { day, ...info, rows: await this.repo.sheet(activityId, day) };
+  }
+
+  async record(by: string, activityId: number, day: string, studentRef: string, body: unknown) {
+    await this.mustRecord(by, activityId);
+    const info = await this.dayInfo(activityId, day);
+    if (!(await this.repo.isRegistered(activityId, studentRef))) throw new HttpError(404, 'นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้');
+    const b = (body ?? {}) as Record<string, unknown>;
+    const errors: Record<string, string> = {};
+    const evidence = typeof b.evidence === 'string' ? b.evidence.trim() : '';
+    if (!evidence) errors.evidence = 'กรุณาระบุหลักฐานอ้างอิง';
+    else if (evidence.length > 200) errors.evidence = 'ไม่เกิน 200 ตัวอักษร';
+    if (typeof b.attended !== 'boolean') errors.attended = 'กรุณาเลือกการเข้าร่วม';
+    // CR-6: an activity that does not count hours stores 0. FR03.02/03.07: 0 or a whole number 1..max of that day.
+    const hours = info.countsHours ? b.hours : 0;
+    if (info.countsHours) {
+      if (!Number.isInteger(hours) || (hours as number) < 0 || (hours as number) > info.maxHours!) errors.hours = `ต้องเป็นจำนวนเต็ม 0 หรือ 1–${info.maxHours}`;
+      else if (b.attended === false && hours !== 0) errors.hours = 'ไม่เข้าร่วมต้องเป็น 0 ชั่วโมง';
+    }
+    if (Object.keys(errors).length) throw new HttpError(400, `บันทึกไม่สำเร็จ: มี ${Object.keys(errors).length} ช่องต้องแก้ไข`, errors);
+    const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 500) : '';
+    const entry: Entry = { attended: b.attended as boolean, evidence, hours: hours as number };
+    const result = await this.repo.save(activityId, studentRef, day, entry, by, reason);
+    if (result === 'reason_required') throw new HttpError(400, 'แก้รายการที่ตรวจสอบแล้วต้องระบุเหตุผล', { reason: 'กรุณาระบุเหตุผลก่อนบันทึกการแก้ไข' });
+  }
+
+  async ticket(studentRef: string, activityId: number) {
+    if (!isId(activityId) || !(await this.repo.isRegistered(activityId, studentRef))) throw new HttpError(404, 'ยังไม่ได้ลงทะเบียนกิจกรรมนี้');
+    return {
+      token: signTicket(this.ticketSecret, activityId, studentRef), studentRef,
+      displayName: await this.repo.displayName(studentRef), days: await this.repo.myDays(activityId, studentRef),
+    };
+  }
+
+  // CR-8 (decided by the user 15 Dec): valid scan = attended + that day's max hours (0 if the activity does not count hours) + verified at once
+  async scan(by: string, activityId: number, day: string, token: unknown) {
+    await this.mustRecord(by, activityId);
+    const info = await this.dayInfo(activityId, day);
+    const t = verifyTicket(this.ticketSecret, token);
+    if (!t) throw new HttpError(400, 'QR ไม่ถูกต้อง: QR นี้ไม่ได้ออกโดยระบบ หรือถูกแก้ไข ให้เช็กชื่อจากรายชื่อแทน', undefined, 'invalid');
+    if (t.activityId !== activityId) {
+      const name = await this.repo.activityName(t.activityId);
+      throw new HttpError(409, `ไม่ใช่ E-ticket ของกิจกรรมนี้: QR นี้เป็นของ “${name ?? 'กิจกรรมอื่น'}” ตรวจว่าเลือกกิจกรรมถูกหรือไม่`, undefined, 'other_activity');
+    }
+    if (!(await this.repo.isRegistered(activityId, t.studentRef))) throw new HttpError(404, 'นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้แล้ว', undefined, 'not_registered');
+    const hours = info.countsHours ? info.maxHours! : 0;
+    const now = bangkokTime(new Date());
+    const { inserted, recordedAt } = await this.repo.scanCheckIn(activityId, t.studentRef, day, { attended: true, evidence: `สแกน E-ticket ${now}`, hours }, by);
+    return { result: inserted ? 'checked_in' : 'duplicate', studentRef: t.studentRef, displayName: await this.repo.displayName(t.studentRef), hours, recordedAt };
+  }
+
+  async undoScan(by: string, activityId: number, day: string, studentRef: string) {
+    await this.mustRecord(by, activityId);
+    await this.dayInfo(activityId, day);
+    const result = await this.repo.undoScan(activityId, studentRef, day);
+    if (result === 'not_scan') throw new HttpError(409, 'แถวนี้ไม่ได้มาจากการสแกนหรือถูกแก้ไขแล้ว ให้แก้ไขพร้อมเหตุผลแทน');
+    if (result === 'none') throw new HttpError(404, 'ไม่พบการเช็กอินนี้');
+  }
+
+  myHours(studentRef: string) {
+    return this.repo.myHours(studentRef);
+  }
+
+  // shortcut: only the activity's organizer may record (CR-7: organizer records by default); add delegated recorders (FR03.09) with the delegation UI
+  private async mustRecord(by: string, activityId: number) {
+    const owner = isId(activityId) ? await this.activities.organizerOf(activityId) : null;
+    if (!owner) throw new HttpError(404, 'ไม่พบกิจกรรม');
+    if (owner !== by) throw new HttpError(403, 'บันทึกได้เฉพาะกิจกรรมที่คุณรับผิดชอบ');
+  }
+
+  private async dayInfo(activityId: number, day: string) {
+    const info = isDay(day) ? await this.repo.day(activityId, day) : null;
+    if (!info) throw new HttpError(404, 'ไม่พบวันกิจกรรมนี้');
+    return info;
+  }
+}
