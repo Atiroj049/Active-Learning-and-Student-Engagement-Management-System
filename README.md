@@ -69,13 +69,13 @@
 
 ## 4. เอกสารของโครงงาน
 
-สถานะเอกสาร ณ วันที่ 18 ธันวาคม 2569:
+สถานะเอกสาร ณ วันที่ 29 ธันวาคม 2569:
 
 | เอกสาร | ไฟล์ใน repo | ฉบับหรือสถานะ |
 |---|---|---|
 | แบบเสนอโครงงาน | [proposal.pdf](docs/srs/proposal.pdf) และ [SE02 ฉบับ Word](docs/srs/SE02%20ActiveLearning%20v.1.4.docx) | เอกสารข้อเสนอเดิมสำหรับอ้างอิง; Word ฉบับ 1.4 |
-| SRS และ RTM | [Word](docs/srs/SRS-T07.docx) / [PDF](docs/srs/SRS-T07.pdf) | ฉบับ 1.2 วันที่ 18 ธ.ค. 2569 (tag `srs-v1.2`) แก้ตามคำขอเปลี่ยนแปลง CR-1, 2, 3, 5, 6, 7, 10 (#27–#32, #35); ฉบับ 1.1 (หลัง CP1) อยู่ที่ tag `srs-v1.1` และฉบับ 1.0 อยู่ที่ tag `srs-v1.0`; RTM อยู่ภาคผนวก ก ตารางที่ 25 |
-| เอกสารออกแบบ | [SDD-T07.docx](docs/design/SDD-T07.docx) และแผนภาพ [C2](docs/design/diagrams/c2-container.png) / [C3](docs/design/diagrams/c3-api.png) | ฉบับร่าง 0.2 (D08-A) วันที่ 18 ธ.ค. 2569 มี ASR, ADR-01–04, C2 และ C3; แผนภาพ C1, Use Case และสถานะรายงานอยู่ใน SRS |
+| SRS และ RTM | [Word](docs/srs/SRS-T07.docx) / [PDF](docs/srs/SRS-T07.pdf) | ฉบับ 1.3 วันที่ 22 ธ.ค. 2569 (tag `srs-v1.3`) แก้ตามคำขอเปลี่ยนแปลง CR-11 ถึง CR-17 (#38–#44); ฉบับก่อนหน้าอยู่ที่ tag `srs-v1.2`, `srs-v1.1` และ `srs-v1.0`; RTM อยู่ภาคผนวก ก ตารางที่ 25 เติมคอลัมน์การออกแบบพร้อม SDD 1.0 เมื่อ 29 ธ.ค. 2569 โดยไม่เปลี่ยนความต้องการ |
+| เอกสารออกแบบ | [Word](docs/design/SDD-T07.docx) / [PDF](docs/design/SDD-T07.pdf), สเปก API [openapi.yaml](docs/design/openapi.yaml) และแผนภาพ [C2](docs/design/diagrams/c2-container.png) / [C3](docs/design/diagrams/c3-api.png) | ฉบับ 1.0 (D08-B) วันที่ 29 ธ.ค. 2569 (tag `sdd-v1.0`) มีบท 1–6 และบท 8 การสอบย้อนกลับครบ 90 ข้อ; หัวข้อ 5.3 บท 7 และภาคผนวก ข จะเพิ่มในฉบับ 1.1 (D08-C) |
 | V&V Profile | [00-vv-profile.md](docs/vv/00-vv-profile.md) | ปรับข้อมูลอ้างอิงให้ตรงกับ SRS ฉบับ 1.0 |
 | V&V Strategy | [02-vv-strategy.md](docs/vv/02-vv-strategy.md) | แผนฉบับ 1.1 วันที่ 6 ธ.ค. 2569 ครอบคลุม PDF, XLSX และหน้าพิมพ์ตาม SRS |
 | วิเคราะห์กรณีศึกษา ครั้งที่ 1 | [01-case-analysis.pdf](docs/vv/01-case-analysis.pdf) | งานในคาบ มีไฟล์แล้ว |

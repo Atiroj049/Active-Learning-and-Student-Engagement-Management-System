@@ -22,7 +22,7 @@ info:
     - Envelope ตรงกับ contracts/openapi_common_v1.json ส่วนฟิลด์ใน records[].data ยังเป็นร่างจนกว่าจะตกลงกับทีม P1+P2 (TBD-02)
     - IF05 (ตกลงกับทีม P1+P2 22 ธ.ค. 2569): P5 เป็นฝ่ายส่งแพ็กเข้า `POST /api/v1/import-batches` ของ P1P2 เมื่อรายงานรับรองแล้ว ส่วน `GET /api/v1/exports/activity_evidence` ของ P5 เก็บไว้เป็นทางสำรองตาม C4 Master หัวข้อ 11
     - ด่านประกาศความเป็นส่วนตัว (DR-07): ผู้ใช้ที่ยังไม่กดรับทราบประกาศรุ่นปัจจุบัน เรียก API ที่ต้องมีเซสชันได้เฉพาะ `/auth/me`, `/auth/logout`, `/privacy-notice` และ `/privacy-notice/acknowledgements` นอกนั้นตอบ 403 `PRIVACY_NOTICE_REQUIRED` ด่านอยู่ใน core/auth
-    - การนำเข้าบัญชีสำรอง (P5-CFR04.05) ทำด้วยสคริปต์บนเครื่องแม่ข่าย `npm run import:accounts` จึงไม่มี endpoint
+    - การนำเข้าบัญชีสำรอง (P5-CFR04.05) ทำด้วยสคริปต์บนเครื่องแม่ข่าย `npm run import-accounts` จึงไม่มี endpoint
     - E-ticket QR (CR-8) เลื่อนไปรอบหลัง จึงไม่อยู่ในสเปกฉบับนี้
 
     ประวัติ
@@ -34,9 +34,9 @@ servers:
   - url: http://localhost:3005
     description: เครื่องของนักพัฒนา (npm run dev)
   - url: https://{host}
-    description: เครื่องทดสอบชั่วคราวบน Railway ใช้ข้อมูลทดสอบเท่านั้น (DEP-04, DR-05)
+    description: เครื่องทดสอบชั่วคราวบน Railway ใช้ข้อมูลทดสอบเท่านั้น (DEP-04, DR-05) ติดตั้งเฉพาะกรณีที่เครื่องแม่ข่ายมหาวิทยาลัยยังไม่พร้อม เรียกผ่านโดเมนของเว็บ แล้วเว็บส่งต่อ /api/v1 ไปที่ API ภายใน (SDD หัวข้อ 3.4)
     variables:
-      host: { default: p5-api.up.railway.app }
+      host: { default: p5-web.up.railway.app, description: ชื่อโดเมนตัวอย่าง ใส่โดเมนจริงหลังติดตั้ง }
 tags:
   - name: core/auth
     description: เข้าสู่ระบบผ่าน AccountSource ออก JWT ใน cookie ด่านประกาศความเป็นส่วนตัว และมอบหรือถอนสิทธิ์ผู้บันทึก (P5-CFR04, DR-07–DR-09, P5-FR03.09, ADR-04)
@@ -994,7 +994,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { code: FILE_TOO_LARGE, message: ไฟล์ต้องไม่เกิน 10 MB }
+              example: { code: FILE_TOO_LARGE, message: ไฟล์ต้องไม่เกิน 20 MB }
         "415":
           description: "`FILE_TYPE_NOT_ALLOWED` ชนิดไฟล์ไม่อยู่ในรายการที่อนุญาต (P5-CFR02.01)"
           content:
@@ -1172,6 +1172,7 @@ paths:
         - ส่งไม่ถึงเพราะเครือข่าย: ผู้จัดกดส่งซ้ำ ระบบใช้ batch_id เดิม P1P2 จึงไม่รับข้อมูลซ้ำ
         - P1P2 ตอบว่าข้อมูลมีข้อผิดพลาด: P1P2 ไม่ commit ทั้ง batch ผู้จัดแก้ข้อมูล จัดทำรายงานรุ่นใหม่ แล้วส่งเป็น batch ใหม่
         ค่าการเชื่อมต่ออยู่ในตัวแปรแวดล้อมฝั่ง backend เท่านั้น ได้แก่ `P1P2_API_BASE_URL` และ `P1P2_API_KEY` ห้ามอยู่ใน repo หน้าเว็บ หรือ log
+        ถ้ายังไม่ได้ตั้งค่า `P1P2_API_BASE_URL` ระบบข้ามการส่ง สร้างแพ็กไฟล์ให้ผู้จัดดาวน์โหลดที่ `GET /api/v1/exports/activity_evidence/{batchId}` แล้วรายงานเปลี่ยนเป็น `exported` เมื่อสร้างแพ็กสำเร็จ
         Envelope ทุกครั้งยังเปิดให้ดึงที่ `GET /api/v1/exports/activity_evidence` เป็นทางสำรอง
         scope ของ key สำหรับอัปโหลดไฟล์ยังรอทีม P1+P2 ยืนยัน (TBD-02)
       x-requirements: [P5-FR06.03, P5-FR06.05, DR-03, BRL-10, SI-03]
@@ -1813,13 +1814,14 @@ components:
 
     EvidenceFile:
       type: object
-      required: [id, activityId, name, mimeType, size, uploadedBy, uploadedAt]
+      required: [id, activityId, name, mimeType, size, version, uploadedBy, uploadedAt]
       properties:
         id: { type: integer }
         activityId: { type: integer }
         name: { type: string }
         mimeType: { type: string }
         size: { type: integer, description: ไบต์ }
+        version: { type: integer, minimum: 1, description: เลขรุ่นของไฟล์ เริ่มที่ 1 }
         sha256: { type: string }
         note: { type: [string, "null"] }
         uploadedBy: { type: string }
