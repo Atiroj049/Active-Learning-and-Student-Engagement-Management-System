@@ -121,9 +121,10 @@
 - **Branch หลัก:** `main`
 - **กติกาการรวมโค้ด (ใช้ทุก Sprint):**
   1. ไม่ push โค้ดเข้า `main` โดยตรง ให้ทำใน branch แยกแล้วเปิด pull request
-  2. ต้องมีเพื่อนรีวิวและกด Approve อย่างน้อย 1 คน ทีม T07 มีสมาชิกคนเดียว ผู้รีวิวจึงเป็นเพื่อนจากทีมอื่นในวิชา ENGSE601 ซึ่งรีวิวและแสดงความเห็นเท่านั้น ไม่ push โค้ด
+  2. ผู้พัฒนาอ่าน diff และตรวจเองก่อน merge ทุกครั้ง
   3. ผลตรวจ `lint`, `test` และ `web` ต้องผ่านก่อน merge ถ้าไม่ผ่านให้แก้ใน branch เดิม
-  4. ผู้รีวิวใส่ป้ายหน้าความเห็น ได้แก่ `[ต้องแก้]` `[ถาม]` `[เสนอ]` เจ้าของ pull request ตอบหรือแก้ให้ครบ และกด Resolve conversation ของความเห็นในโค้ดก่อน merge
+  4. ถ้ามีความเห็นใน pull request ให้ตอบหรือแก้ให้ครบก่อน merge
+- **การรีวิวโดยเพื่อน (เฉพาะงาน D09):** เพื่อนจากทีมอื่นในวิชา ENGSE601 ([@Jta003](https://github.com/Jta003)) รีวิวและกด Approve ให้ [PR 47](https://github.com/Atiroj049/Active-Learning-and-Student-Engagement-Management-System/pull/47) เมื่อ 22 ธ.ค. 2569 ผู้รีวิวให้ความเห็นเท่านั้น ไม่ได้ร่วมพัฒนาโครงงาน pull request อื่นไม่ได้กำหนดให้เพื่อนรีวิว
 - **CI ที่รันทุก pull request:** [`.github/workflows/lint.yml`](.github/workflows/lint.yml) รัน ESLint กับโค้ดใน `api/` และ `web/` รันชุดทดสอบ API กับ PostgreSQL 16 และ build เว็บ
 - **แจ้งข้อบกพร่อง:** เปิด GitHub Issue ติดป้าย `type:defect` และความรุนแรงหนึ่งป้าย ได้แก่ `severity:critical`, `severity:major` หรือ `severity:minor` ระบุขั้นตอนทำซ้ำ ผลที่คาดหวัง ผลที่เกิดขึ้นจริง และหลักฐานจากข้อมูลทดสอบ
 - **รุ่นของเอกสาร:** ใช้ Git tag เช่น `srs-v1.0` และ `srs-v1.1` เพื่อระบุ commit ของเอกสารแต่ละฉบับ เมื่อแก้ SRS ให้ปรับ RTM และประวัติการแก้ไขในรอบเดียวกัน
