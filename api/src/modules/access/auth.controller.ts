@@ -10,10 +10,10 @@ export function authRouter(auth: AuthService): Router {
   router.post('/login', async (req, res) => {
     const { ref, password } = req.body ?? {};
     if (typeof ref !== 'string' || typeof password !== 'string' || !ref || !password) {
-      return res.status(400).json({ message: 'กรุณากรอกรหัสอ้างอิงและรหัสผ่าน' });
+      return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'กรุณากรอกรหัสอ้างอิงและรหัสผ่าน' });
     }
     const result = await auth.login(ref.trim(), password);
-    if (!result) return res.status(401).json({ message: 'รหัสอ้างอิงหรือรหัสผ่านไม่ถูกต้อง' });
+    if (!result) return res.status(401).json({ code: 'INVALID_CREDENTIALS', message: 'รหัสอ้างอิงหรือรหัสผ่านไม่ถูกต้อง' });
     res.cookie(SESSION_COOKIE, result.token, { ...cookieOptions, maxAge: SESSION_MINUTES * 60_000 });
     res.json(result.account);
   });
@@ -24,7 +24,7 @@ export function authRouter(auth: AuthService): Router {
 
   router.get('/me', async (req, res) => {
     const account = await auth.verify(req.cookies?.[SESSION_COOKIE] ?? '');
-    if (!account) return res.status(401).json({ message: 'กรุณาเข้าสู่ระบบ' });
+    if (!account) return res.status(401).json({ code: 'UNAUTHENTICATED', message: 'กรุณาเข้าสู่ระบบ' });
     res.json(account);
   });
 

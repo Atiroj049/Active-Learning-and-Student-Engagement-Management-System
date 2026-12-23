@@ -29,7 +29,7 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin, eticket = f
   app.use((req, res, next) => {
     const origin = req.get('Origin');
     if (req.method !== 'GET' && req.method !== 'HEAD' && origin && origin !== webOrigin) {
-      return res.status(403).json({ message: 'Origin ไม่ได้รับอนุญาต' });
+      return res.status(403).json({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origin ไม่ได้รับอนุญาต' });
     }
     next();
   });

@@ -25,7 +25,7 @@ export class AttendanceService {
   async record(by: string, activityId: number, day: string, studentRef: string, body: unknown) {
     await this.mustRecord(by, activityId);
     const info = await this.dayInfo(activityId, day);
-    if (!(await this.repo.isRegistered(activityId, studentRef))) throw new HttpError(404, 'นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้');
+    if (!(await this.repo.isRegistered(activityId, studentRef))) throw new HttpError(404, 'นักศึกษาคนนี้ไม่ได้ลงทะเบียนกิจกรรมนี้', undefined, 'NOT_REGISTERED');
     const b = (body ?? {}) as Record<string, unknown>;
     const errors: Record<string, string> = {};
     const evidence = typeof b.evidence === 'string' ? b.evidence.trim() : '';
@@ -44,11 +44,11 @@ export class AttendanceService {
     if (Object.keys(errors).length) throw new HttpError(400, `บันทึกไม่สำเร็จ: มี ${Object.keys(errors).length} ช่องต้องแก้ไข`, errors);
     const entry: Entry = { attended: b.attended as boolean, evidence, hours: hours as number };
     const result = await this.repo.save(activityId, studentRef, day, entry, by, reason);
-    if (result === 'reason_required') throw new HttpError(400, 'แก้รายการที่ตรวจสอบแล้วต้องระบุเหตุผล', { reason: 'กรุณาระบุเหตุผลก่อนบันทึกการแก้ไข' });
+    if (result === 'reason_required') throw new HttpError(400, 'แก้รายการที่ตรวจสอบแล้วต้องระบุเหตุผล', { reason: 'กรุณาระบุเหตุผลก่อนบันทึกการแก้ไข' }, 'REASON_REQUIRED');
   }
 
   async ticket(studentRef: string, activityId: number) {
-    if (!isId(activityId) || !(await this.repo.isRegistered(activityId, studentRef))) throw new HttpError(404, 'ยังไม่ได้ลงทะเบียนกิจกรรมนี้');
+    if (!isId(activityId) || !(await this.repo.isRegistered(activityId, studentRef))) throw new HttpError(404, 'ยังไม่ได้ลงทะเบียนกิจกรรมนี้', undefined, 'NOT_REGISTERED');
     return {
       token: signTicket(this.ticketSecret, activityId, studentRef), studentRef,
       displayName: await this.repo.displayName(studentRef), days: await this.repo.myDays(activityId, studentRef),
