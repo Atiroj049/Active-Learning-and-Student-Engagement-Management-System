@@ -1,7 +1,7 @@
 # สเปก API ของระบบ P5 กิจกรรมและการมีส่วนร่วมของนักศึกษา · ทีม T07 · รายวิชา ENGSE601 ภาค 2/2569
-# ไฟล์นี้เป็นสเปกฉบับเต็มของหัวข้อ 6.2 ในเอกสารออกแบบ (SDD-T07) ฉบับ 1.0 ตารางในเอกสารออกแบบเป็นเพียงสรุป
+# ไฟล์นี้เป็นสเปกฉบับเต็มของหัวข้อ 6.2 ในเอกสารออกแบบ (SDD-T07) ฉบับ 1.1 ตารางในเอกสารออกแบบเป็นเพียงสรุป
 #
-# x-requirements  ความต้องการใน SRS ฉบับ 1.3 ที่ operation นี้รองรับ ใช้สอบย้อนกลับ (RTM) และตั้งกรณีทดสอบ API
+# x-requirements  ความต้องการใน SRS ฉบับ 1.4 ที่ operation นี้รองรับ ใช้สอบย้อนกลับ (RTM) และตั้งกรณีทดสอบ API
 # x-roles         บทบาทที่เรียกได้ ตรงกับตารางสิทธิ์ใน SRS ภาคผนวก ง (DR-02, UI-04)
 # x-status        implemented = มีในโค้ดต้นแบบแล้ว (api/src) · planned = ออกแบบแล้ว ยังไม่ได้เขียนโค้ด
 # tags            ชื่อโมดูลตรงกับ C3 (SDD ตารางที่ 3 รูปที่ 2)
@@ -9,10 +9,10 @@
 openapi: 3.1.0
 info:
   title: P5 Activity and Student Engagement API
-  version: "1.0"
+  version: "1.1"
   summary: API ของระบบบริหารกิจกรรมและการมีส่วนร่วมของนักศึกษา หลักสูตรวิศวกรรมซอฟต์แวร์ มทร.ล้านนา
   description: |
-    อ้างอิง SRS-T07 ฉบับ 1.3 และเอกสารออกแบบ SDD-T07 ฉบับ 1.0 (29 ธ.ค. 2569)
+    อ้างอิง SRS-T07 ฉบับ 1.4 และเอกสารออกแบบ SDD-T07 ฉบับ 1.1 (ร่าง 23 ธ.ค. 2569)
 
     - วันที่เป็น `YYYY-MM-DD` เวลาเป็น `HH:MM` ตามเวลาประเทศไทย ส่วน timestamp เป็น ISO 8601 พร้อมเขตเวลา
     - ข้อผิดพลาดของ API ภายในตอบเป็น `Error` ส่วน API ที่คุยกับระบบอื่น (/import-batches, /exports) ตอบเป็น `PartnerError` ตาม C4 Master (มี request_id และ errors รายแถว) ทั้งสองแบบใช้รหัสใน `code` ชุดเดียวกัน คงที่ ใช้เขียนกรณีทดสอบได้ ข้อความใน `message` เป็นภาษาไทยสำหรับแสดงผู้ใช้
@@ -26,6 +26,10 @@ info:
     - E-ticket QR (CR-8) เลื่อนไปรอบหลัง จึงไม่อยู่ในสเปกฉบับนี้
 
     ประวัติ
+    - 1.1 (ร่าง 23 ธ.ค. 2569) ปรับตาม SRS ฉบับ 1.4 (CR-18 ถึง CR-23, #45, #51–#55) เพิ่ม API โปสเตอร์ 3 รายการ รวมเป็น 48 operation และเพิ่ม `description` ของกิจกรรม
+      เพิ่มรหัส `REFLECTION_HAS_ANSWERS` · ผู้มีสิทธิ์ตอบ Reflection คือผู้ที่ถูกบันทึกว่าเข้าร่วมอย่างน้อย 1 วัน · ผู้จัดดูและค้นหาได้ทุกกิจกรรม · จำนวนรับต้องไม่น้อยกว่าผู้ลงทะเบียนแล้ว
+      คำตอบของผู้ที่ถูกแก้เป็นไม่เข้าร่วมเก็บไว้แต่ไม่นับ · เพิ่ม `reflectionSummary` ใน ActivityOutcome ให้ผู้จัดเขียนข้อความสรุป ใช้ใน PDF และ IF05
+      XLSX เป็นรายชื่อและชั่วโมงจากข้อมูลปัจจุบัน · ไฟล์หลักฐาน PDF, JPG, PNG ไม่เกิน 20 MB · เก็บข้อมูลรายบุคคล 4 ปี
     - 1.0 (29 ธ.ค. 2569) ฉบับแรก ส่งพร้อม SDD 1.0 (D08-B) · route ที่มีในโค้ดต้นแบบเขียนจากของจริง (as-built) ส่วนที่เหลือออกแบบจาก FR ที่ยังไม่ได้เขียนโค้ด
       แพ็ก IF01/IF05/IF09 ใช้ Envelope กลาง path `/import-batches` และ `/exports/{packType}` และชื่อ scope ตาม C4 Master V1.1 (contracts/openapi_common_v1.json)
       IF05 เปลี่ยนเป็น P5 ส่งเข้า P1P2 ตามที่ตกลงกับทีม P1+P2 ส่วน GET เป็นทางสำรอง
@@ -147,7 +151,7 @@ paths:
       summary: อ่านประกาศความเป็นส่วนตัวรุ่นปัจจุบัน
       description: |
         เปิดอ่านได้ทุกเมื่อหลังเข้าสู่ระบบ รวมถึงก่อนกดรับทราบ (DR-09)
-        เนื้อหาตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 มาตรา 23 (DR-08) ระยะเวลาเก็บ ผู้รับผิดชอบข้อมูล และช่องทางติดต่อ รอ TBD-06
+        เนื้อหาตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 มาตรา 23 (DR-08) ระยะเวลาเก็บ 4 ปีตาม DR-04 ส่วนผู้รับผิดชอบข้อมูลและช่องทางติดต่อรอ TBD-06
       x-requirements: [DR-08, DR-09]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
       x-status: planned
@@ -218,7 +222,7 @@ paths:
     put:
       tags: [core/auth]
       operationId: grantRecorder
-      summary: มอบสิทธิ์ผู้บันทึกการเข้าร่วมให้บัญชีอื่นในกิจกรรมนี้
+      summary: มอบสิทธิ์ผู้บันทึกการเข้าร่วมให้บัญชีอื่นรวมบัญชีนักศึกษาในกิจกรรมนี้
       description: เป็นตัวเลือก ผู้จัดบันทึกเองได้เสมอ (BRL-02, CR-7) · บันทึกผู้มอบและเวลา · มอบซ้ำได้ผลเดิม
       x-requirements: [P5-FR03.09, BRL-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
@@ -236,7 +240,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422":
-          description: "`ACCOUNT_NOT_RECORDER` บัญชีไม่มีหรือไม่ใช่บทบาทผู้บันทึกหรือผู้จัด"
+          description: "`ACCOUNT_NOT_RECORDER` ไม่พบบัญชี หรือบัญชีรับสิทธิ์ผู้บันทึกไม่ได้"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -417,7 +421,7 @@ paths:
       operationId: listActivities
       summary: รายการกิจกรรม ค้นหาจากชื่อและวันที่ (การค้นหาและปักหมุดยังไม่มีในโค้ด)
       description: |
-        `mine=1` ผู้จัดเห็นเฉพาะกิจกรรมที่ตนรับผิดชอบ (หน้า 05) ผู้บันทึกเห็นเฉพาะกิจกรรมที่ได้รับมอบหมาย
+        ผู้จัดเห็นและค้นหาได้ทุกกิจกรรม แต่แก้ไขได้เฉพาะกิจกรรมของตน (SRS ตารางที่ 28) `mine=1` เหลือเฉพาะกิจกรรมที่ตนรับผิดชอบ (หน้า 05) ผู้บันทึกเห็นเฉพาะกิจกรรมที่ได้รับมอบหมาย
         เรียงจากวันแรกของกิจกรรมล่าสุด ขนาดหน้าและการแบ่งหน้าเพิ่มตาม P5-N03 (planned)
         ค้นหา (P5-FR01.08, planned): `q` `year` `month` `day` ใช้ร่วมกันได้ทุกแบบ กิจกรรมหลายวันตรงเงื่อนไขเมื่อมีวันกิจกรรมวันใดวันหนึ่งตรง
         ปักหมุด (P5-FR02.08, planned): สำหรับนักศึกษา กิจกรรมที่ตนปักหมุดขึ้นก่อน แล้วจึงเรียงตามปกติ บทบาทอื่นไม่มีฟิลด์ `pinned`
@@ -479,7 +483,7 @@ paths:
     get:
       tags: [activity]
       operationId: getActivity
-      summary: รายละเอียดกิจกรรม วันกิจกรรม และ PLO/CLO
+      summary: รายละเอียดกิจกรรม คำอธิบาย วันกิจกรรม และ PLO/CLO
       description: "`registered` บอกว่าผู้เรียกลงทะเบียนแล้วหรือไม่ (นักศึกษาเห็นสถานะของตนเองเท่านั้น DR-02)"
       x-requirements: [P5-FR01.01, P5-FR01.03, P5-FR01.04, P5-FR02.01, P5-FR02.06]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
@@ -499,6 +503,7 @@ paths:
       summary: แก้ไขกิจกรรมที่ตนรับผิดชอบ
       description: |
         ส่งข้อมูลทั้งชุดเหมือนตอนสร้าง วันกิจกรรมใช้ upsert ตามวันที่ ลบวันที่มีการบันทึกการเข้าร่วมแล้วไม่ได้
+        `capacity` ต้องไม่น้อยกว่าจำนวนผู้ลงทะเบียนแล้ว (P5-FR02.06)
       x-requirements: [P5-FR01.01, P5-FR01.02, P5-FR01.03, P5-FR01.04, P5-FR01.05, P5-FR01.06, P5-FR01.07, P5-FR02.06, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: implemented
@@ -514,16 +519,93 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IdResponse" }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: "`VALIDATION_ERROR` ข้อมูลไม่ผ่านเกณฑ์ รวมถึงจำนวนรับน้อยกว่าผู้ลงทะเบียนแล้ว (P5-FR02.06) และเกณฑ์ชั่วโมงขัดกับชั่วโมงที่บันทึกแล้ว (P5-FR01.07)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: VALIDATION_ERROR, message: ข้อมูลไม่ถูกต้อง, errors: { capacity: มีผู้ลงทะเบียนแล้ว 25 คน จำนวนรับต้องไม่น้อยกว่านี้ } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`DAY_HAS_ATTENDANCE` ลบวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้"
+          description: "`DAY_HAS_ATTENDANCE` ลบหรือเปลี่ยนวันที่ของวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้ (P5-FR01.01)"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
               example: { code: DAY_HAS_ATTENDANCE, message: ลบวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้ }
+
+  /api/v1/activities/{id}/poster:
+    get:
+      tags: [activity]
+      operationId: getActivityPoster
+      summary: ภาพโปสเตอร์กิจกรรม
+      description: ดูได้หลังเข้าสู่ระบบตามสิทธิ์ดูกิจกรรม ไม่มี URL สาธารณะของไฟล์ (CON-05) ไม่มีโปสเตอร์ตอบ 404
+      x-requirements: [P5-FR01.09, CON-05]
+      x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "200":
+          description: เนื้อภาพ
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [activity]
+      operationId: setActivityPoster
+      summary: แนบหรือเปลี่ยนโปสเตอร์กิจกรรม
+      description: กิจกรรมละ 1 ภาพ รับเฉพาะ JPG และ PNG ไม่เกิน 5 MB ตรวจชนิดจากเนื้อไฟล์ เปลี่ยนภาพแล้วลบไฟล์เดิม
+      x-requirements: [P5-FR01.09, DR-02, CON-05]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, alt]
+              properties:
+                file: { type: string, format: binary }
+                alt: { type: string, minLength: 1, maxLength: 250, description: ข้อความอธิบายภาพ }
+      responses:
+        "204": { description: บันทึกแล้ว }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          description: "`FILE_TOO_LARGE` ภาพเกิน 5 MB"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: FILE_TOO_LARGE, message: โปสเตอร์ต้องไม่เกิน 5 MB }
+        "415":
+          description: "`FILE_TYPE_NOT_ALLOWED` ไม่ใช่ JPG หรือ PNG"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: FILE_TYPE_NOT_ALLOWED, message: รับเฉพาะ JPG และ PNG }
+    delete:
+      tags: [activity]
+      operationId: deleteActivityPoster
+      summary: ลบโปสเตอร์กิจกรรม
+      x-requirements: [P5-FR01.09, DR-02]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
+      x-status: planned
+      parameters: [{ $ref: "#/components/parameters/ActivityId" }]
+      responses:
+        "204": { description: ลบแล้ว }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # ───────────────────────────── registration ─────────────────────────────
   /api/v1/activities/{id}/registration:
@@ -685,6 +767,7 @@ paths:
         แก้รายการที่ตรวจสอบแล้วต้องมี `reason` ระบบเก็บค่าเดิม ค่าใหม่ เหตุผล ผู้ดำเนินการ และเวลาใน attendance_history
         และใช้ค่าใหม่แทนค่าเดิมในยอด (ADR-02, BRL-06) · กิจกรรมไม่นับชั่วโมงเก็บ 0 เสมอ (P5-FR03.10)
         1 แถวต่อ (activity_id, student_ref, วันกิจกรรม) (P5-FR03.04)
+        ผู้ได้รับมอบสิทธิ์ที่เป็นนักศึกษาบันทึกหรือแก้รายการของตนเองไม่ได้ ตอบ 403 `FORBIDDEN` (P5-FR03.09)
       x-requirements: [P5-FR03.01, P5-FR03.02, P5-FR03.03, P5-FR03.04, P5-FR03.07, P5-FR03.08, P5-FR03.10, BRL-04, BRL-05, BRL-06, BRL-12]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
       x-status: implemented
@@ -771,7 +854,7 @@ paths:
       tags: [reflection]
       operationId: setReflectionQuestions
       summary: กำหนดคำถาม 3 ข้อและช่วงเปิดรับ
-      description: แก้ข้อความคำถามแล้วได้รุ่นใหม่ของชุดคำถาม คำตอบเดิมผูกกับรุ่นที่ใช้ตอบ (P5-FR04.03) · การแก้หลังมีคำตอบรอ TBD-03
+      description: แก้ข้อความคำถามแล้วได้รุ่นใหม่ของชุดคำถาม เมื่อมีคำตอบแล้วแก้ข้อความคำถามไม่ได้ (P5-FR04.01) แต่ยังปรับช่วงเปิดรับได้
       x-requirements: [P5-FR04.01, P5-FR04.02, BRL-08]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
@@ -791,15 +874,21 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`REFLECTION_HAS_ANSWERS` แก้ข้อความคำถามไม่ได้เพราะมีคำตอบแล้ว (P5-FR04.01, BRL-08)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: REFLECTION_HAS_ANSWERS, message: แก้คำถามไม่ได้ เพราะมีนักศึกษาตอบแล้ว }
 
   /api/v1/activities/{id}/reflection/answer:
     put:
       tags: [reflection]
       operationId: submitReflection
       summary: นักศึกษาส่งหรือแก้คำตอบของตนเอง
-      description: 1 คำตอบต่อ (activity_id, student_ref) แก้ซ้ำไม่เพิ่มจำนวนผู้ตอบ (P5-FR04.04) · ผู้มีสิทธิ์ตอบตาม TBD-03 (ร่าง = ผู้ลงทะเบียน)
+      description: 1 คำตอบต่อ (activity_id, student_ref) แก้ซ้ำไม่เพิ่มจำนวนผู้ตอบ (P5-FR04.04) · ผู้มีสิทธิ์ตอบคือนักศึกษาที่ถูกบันทึกว่าเข้าร่วมอย่างน้อย 1 วัน รวมผู้ที่มาบางช่วง (P5-FR04.03)
       x-requirements: [P5-FR04.03, P5-FR04.04, P5-FR04.05, P5-FR04.06]
-      x-roles: [นักศึกษา (ผู้มีสิทธิ์ตอบ)]
+      x-roles: [นักศึกษา (ที่ถูกบันทึกว่าเข้าร่วม)]
       x-status: planned
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
@@ -816,11 +905,11 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`REFLECTION_NOT_ELIGIBLE` ไม่มีสิทธิ์ตอบกิจกรรมนี้"
+          description: "`REFLECTION_NOT_ELIGIBLE` ไม่ถูกบันทึกว่าเข้าร่วมกิจกรรมนี้"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { code: REFLECTION_NOT_ELIGIBLE, message: คุณไม่มีสิทธิ์ตอบ Reflection ของกิจกรรมนี้ }
+              example: { code: REFLECTION_NOT_ELIGIBLE, message: ตอบได้เฉพาะผู้ที่ถูกบันทึกว่าเข้าร่วมกิจกรรมนี้ }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: "`REFLECTION_CLOSED` อยู่นอกช่วงเปิดรับ `details` บอกช่วงเปิดรับ (P5-FR04.05)"
@@ -840,7 +929,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
-          description: 1 แถวต่อผู้มีสิทธิ์ตอบ ยังไม่ส่ง = `not_submitted`
+          description: 1 แถวต่อผู้มีสิทธิ์ตอบ ยังไม่ส่ง = `not_submitted` ไม่แสดงคำตอบของผู้ที่ถูกแก้เป็นไม่เข้าร่วมแล้ว
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ReflectionAnswer" } }
@@ -856,6 +945,7 @@ paths:
       summary: ยอดลงทะเบียน เข้าร่วมจริง และตอบ Reflection แยกกัน
       description: |
         นับไม่ซ้ำภายในแต่ละกลุ่มด้วย SQL aggregate (P5-N03) ผู้เข้าร่วมจริง = มีแถว attendance ที่ attended อย่างน้อย 1 วัน
+        `reflectionCount` นับเฉพาะผู้ที่ยังมีสิทธิ์ตอบ ถ้าการเข้าร่วมถูกแก้เป็นไม่เข้าร่วมทุกวัน คำตอบเดิมยังเก็บไว้แต่ไม่นับ (P5-FR05.01)
         ยอดที่ยังไม่มีข้อมูลเป็น `null` พร้อม `pendingCount` ไม่ใช้ 0 แทน (P5-FR05.05)
       x-requirements: [P5-FR05.01, P5-FR05.04, P5-FR05.05, P5-FR03.10, P5-N03]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
@@ -875,7 +965,7 @@ paths:
     put:
       tags: [summary]
       operationId: setActivityOutcome
-      summary: บันทึกผลตามเป้าหมายและข้อเสนอปรับปรุง
+      summary: บันทึกข้อความสรุป Reflection ผลตามเป้าหมาย และข้อเสนอปรับปรุง
       x-requirements: [P5-FR05.04]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
@@ -949,7 +1039,7 @@ paths:
       operationId: listEvidence
       summary: ไฟล์หลักฐานของกิจกรรม
       x-requirements: [P5-FR06.01, P5-CFR02.03]
-      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (เฉพาะหลักฐานที่จำเป็น)]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
@@ -965,7 +1055,7 @@ paths:
       tags: [evidence]
       operationId: uploadEvidence
       summary: อัปโหลดไฟล์หลักฐาน
-      description: ตรวจชนิดจากเนื้อไฟล์และขนาดตามเกณฑ์ TBD-06 แล้วเก็บในพื้นที่ส่วนตัวนอก webroot (CON-05, P5-N05.02)
+      description: รับเฉพาะ PDF, JPG และ PNG ไม่เกิน 20 MB (P5-CFR02.01) ตรวจชนิดจากเนื้อไฟล์ แล้วเก็บในพื้นที่ส่วนตัวนอก webroot (CON-05, P5-N05.02)
       x-requirements: [P5-FR06.01, P5-CFR02.01, P5-CFR02.02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
@@ -1009,7 +1099,7 @@ paths:
       summary: เปิดหรือดาวน์โหลดไฟล์หลักฐาน
       description: ตรวจสิทธิ์ทุกครั้งแม้เปิดผ่านลิงก์โดยตรง ไม่มี URL สาธารณะของไฟล์ (P5-CFR02.03)
       x-requirements: [P5-CFR02.03, DR-02]
-      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (เฉพาะหลักฐานที่จำเป็น)]
+      x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
       parameters: [{ $ref: "#/components/parameters/FileId" }]
       responses:
@@ -1059,13 +1149,15 @@ paths:
             schema:
               type: object
               properties:
-                evidenceFileIds: { type: array, items: { type: integer }, description: ไฟล์หลักฐานที่ผู้จัดเลือกใส่ในรายงานและชุดหลักฐาน (DR-03) }
+                evidenceFileIds: { type: array, maxItems: 10, items: { type: integer }, description: ไฟล์หลักฐานที่ผู้จัดเลือกใส่ในรายงานและชุดหลักฐาน ไม่เกิน 10 ไฟล์ (P5-FR06.03 และ DR-03) }
+                noPersonalData: { type: boolean, const: true, description: ผู้จัดยืนยันว่าไฟล์ที่เลือกไม่มีข้อมูลส่วนบุคคลของนักศึกษา ต้องส่งเมื่อเลือกไฟล์อย่างน้อย 1 ไฟล์ (P5-FR06.03) }
       responses:
         "201":
           description: รุ่นใหม่สถานะร่าง
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReportVersion" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1121,7 +1213,7 @@ paths:
       tags: [report]
       operationId: downloadReportPdf
       summary: รายงานกิจกรรมเป็น PDF จาก snapshot ของรุ่นนี้
-      description: รูปแบบหลักตาม TBD-05 พิมพ์เวลาข้อมูลบนรายงาน ข้อมูลรายบุคคลไม่เกินสิทธิ์ผู้ส่งออก (DR-06)
+      description: มีข้อมูลกิจกรรม จำนวนผู้ลงทะเบียน จำนวนผู้เข้าร่วม ชั่วโมง จำนวนผู้ตอบ Reflection ข้อความสรุป Reflection ที่ผู้จัดเขียน ผลตามเป้าหมาย ข้อเสนอปรับปรุง และรายการหลักฐาน (P5-CFR03.01) ช่องที่ยังไม่บันทึกพิมพ์ว่าไม่มีข้อมูล พิมพ์เวลาข้อมูล รุ่น และสถานะบนรายงาน ส่งออกได้ทุกสถานะ ไม่มีคำตอบรายบุคคล (DR-06)
       x-requirements: [P5-CFR03.01, DR-06]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
@@ -1140,7 +1232,10 @@ paths:
     get:
       tags: [report]
       operationId: downloadReportXlsx
-      summary: ข้อมูลกิจกรรมเป็น XLSX จาก snapshot ของรุ่นนี้
+      summary: รายชื่อผู้ลงทะเบียน สถานะ และชั่วโมงแต่ละวันเป็น XLSX จากข้อมูลปัจจุบัน
+      description: |
+        1 แถวต่อผู้ลงทะเบียน มีชื่อ สถานะการเข้าร่วม ชั่วโมงแต่ละวัน และชั่วโมงรวม (P5-CFR03.02)
+        สร้างจากข้อมูลปัจจุบันของกิจกรรมในรายงานนี้และพิมพ์เวลาส่งออกไว้ เพราะ snapshot ไม่เก็บรายชื่อ (ADR-03) ตัวเลขจึงอาจต่างจาก PDF ของรุ่นที่รับรองไปก่อน
       x-requirements: [P5-CFR03.02, DR-06]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
@@ -1173,12 +1268,21 @@ paths:
         - P1P2 ตอบว่าข้อมูลมีข้อผิดพลาด: P1P2 ไม่ commit ทั้ง batch ผู้จัดแก้ข้อมูล จัดทำรายงานรุ่นใหม่ แล้วส่งเป็น batch ใหม่
         ค่าการเชื่อมต่ออยู่ในตัวแปรแวดล้อมฝั่ง backend เท่านั้น ได้แก่ `P1P2_API_BASE_URL` และ `P1P2_API_KEY` ห้ามอยู่ใน repo หน้าเว็บ หรือ log
         ถ้ายังไม่ได้ตั้งค่า `P1P2_API_BASE_URL` ระบบข้ามการส่ง สร้างแพ็กไฟล์ให้ผู้จัดดาวน์โหลดที่ `GET /api/v1/exports/activity_evidence/{batchId}` แล้วรายงานเปลี่ยนเป็น `exported` เมื่อสร้างแพ็กสำเร็จ
+        ถ้าตั้งค่าแล้วแต่ส่งไม่สำเร็จ ผู้จัดเรียกซ้ำด้วย `delivery: file` เพื่อสร้างแพ็กไฟล์แทนได้ ผลเหมือนกรณียังไม่ได้ตั้งค่า (P5-UC04)
         Envelope ทุกครั้งยังเปิดให้ดึงที่ `GET /api/v1/exports/activity_evidence` เป็นทางสำรอง
         scope ของ key สำหรับอัปโหลดไฟล์ยังรอทีม P1+P2 ยืนยัน (TBD-02)
       x-requirements: [P5-FR06.03, P5-FR06.05, DR-03, BRL-10, SI-03]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
       parameters: [{ $ref: "#/components/parameters/ReportId" }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery: { type: string, enum: [push, file], default: push, description: push = ส่งเข้า P1P2 · file = สร้างแพ็กไฟล์ให้ดาวน์โหลด }
       responses:
         "201":
           description: สร้างชุดหลักฐานแล้ว
@@ -1195,7 +1299,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example: { code: REPORT_NOT_CERTIFIED, message: ต้องตรวจรับรองรายงานก่อนส่งชุดหลักฐาน }
         "500":
-          description: "`EXPORT_FAILED` สร้างแพ็กไม่สำเร็จ หรือส่งเข้า P1P2 ไม่สำเร็จ (ติดต่อไม่ได้ หรือ P1P2 ปฏิเสธ batch) สถานะรายงานไม่เปลี่ยน ส่งซ้ำได้ด้วย batch_id เดิม (P5-FR06.05)"
+          description: "`EXPORT_FAILED` สร้างแพ็กไม่สำเร็จ หรือส่งเข้า P1P2 ไม่สำเร็จ (ติดต่อไม่ได้ หรือ P1P2 ปฏิเสธ batch) สถานะรายงานไม่เปลี่ยน ถ้าติดต่อไม่ได้ส่งซ้ำด้วย batch_id เดิม ถ้าถูกปฏิเสธต้องแก้แล้วส่งรายงานรุ่นใหม่เป็น batch ใหม่ หรือเลือก `delivery: file` (P5-FR06.05)"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1301,7 +1405,7 @@ paths:
       summary: ลบข้อมูลรายบุคคลและไฟล์หลักฐานของกิจกรรมที่ครบระยะเก็บรักษา
       description: |
         ลบการลงทะเบียน การเข้าร่วม ประวัติแก้ไข คำตอบ Reflection และไฟล์หลักฐาน เก็บผู้ดำเนินการและเวลา
-        รายงานรุ่นที่รับรองแล้วคงอยู่เพราะ snapshot มีแต่ข้อมูลรวม (ADR-03) · ระยะเวลาเก็บรักษารอ TBD-06
+        รายงานรุ่นที่รับรองแล้วคงอยู่เพราะ snapshot มีแต่ข้อมูลรวม (ADR-03) · ลบได้เมื่อครบ 4 ปีหลังวันสุดท้ายของกิจกรรม
       x-requirements: [DR-04, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
       x-status: planned
@@ -1316,7 +1420,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`RETENTION_NOT_DUE` ยังไม่ครบระยะเก็บรักษา"
+          description: "`RETENTION_NOT_DUE` ยังไม่ครบ 4 ปีหลังวันสุดท้ายของกิจกรรม"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1459,6 +1563,7 @@ components:
             - REASON_REQUIRED
             - REFLECTION_NOT_ELIGIBLE
             - REFLECTION_CLOSED
+            - REFLECTION_HAS_ANSWERS
             - FILE_TOO_LARGE
             - FILE_TYPE_NOT_ALLOWED
             - REPORT_NOT_DRAFT
@@ -1592,6 +1697,7 @@ components:
       properties:
         name: { type: string, minLength: 1 }
         goal: { type: string, minLength: 1 }
+        description: { type: [string, "null"], maxLength: 5000, description: คำอธิบายหรือกำหนดการโดยละเอียด ไม่รับ HTML (P5-FR01.01 · planned) }
         activityType: { $ref: "#/components/schemas/ActivityType" }
         location: { type: string, minLength: 1 }
         needsApproval: { type: boolean }
@@ -1599,7 +1705,7 @@ components:
         unitActivityCode: { type: [string, "null"], description: รหัสกิจกรรมของหน่วยงาน บังคับเมื่อ needsApproval (P5-FR01.02) }
         countsHours: { type: boolean, description: false = กิจกรรมไม่นับชั่วโมง (P5-FR01.05) }
         hoursCriteriaSource: { type: [string, "null"], description: แหล่งอ้างอิงเกณฑ์ บังคับเมื่อ countsHours (P5-FR01.04) }
-        capacity: { type: [integer, "null"], minimum: 1, description: null = ไม่จำกัด (P5-FR02.06) }
+        capacity: { type: [integer, "null"], minimum: 1, description: null = ไม่จำกัด ตอนแก้ไขต้องไม่น้อยกว่าผู้ลงทะเบียนแล้ว (P5-FR02.06) }
         days: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ActivityDay" }, description: วันที่ห้ามซ้ำกัน }
         outcomes: { type: array, items: { $ref: "#/components/schemas/OutcomeRef" } }
 
@@ -1634,6 +1740,8 @@ components:
         organizerName: { type: string }
         name: { type: string }
         goal: { type: string }
+        description: { type: [string, "null"], description: คำอธิบายหรือกำหนดการโดยละเอียด (planned) }
+        posterAlt: { type: [string, "null"], description: "ข้อความอธิบายโปสเตอร์ null = ไม่มีโปสเตอร์ ภาพอยู่ที่ /activities/{id}/poster (P5-FR01.09 · planned)" }
         activityType: { $ref: "#/components/schemas/ActivityType" }
         location: { type: string }
         needsApproval: { type: boolean }
@@ -1779,7 +1887,7 @@ components:
       type: object
       required: [answers]
       properties:
-        answers: { type: array, minItems: 3, maxItems: 3, items: { type: string, maxLength: 2000 } }
+        answers: { type: array, minItems: 3, maxItems: 3, items: { type: string, minLength: 1, maxLength: 2000 } }
 
     ReflectionAnswer:
       type: object
@@ -1811,6 +1919,7 @@ components:
       properties:
         result: { type: string, minLength: 1, maxLength: 2000, description: ผลตามเป้าหมาย }
         improvement: { type: string, maxLength: 2000, description: ข้อเสนอปรับปรุง }
+        reflectionSummary: { type: [string, "null"], maxLength: 2000, description: "ข้อความสรุป Reflection ที่ผู้จัดเขียน ห้ามระบุตัวผู้ตอบ ใช้ใน PDF และ IF05 (reflection_summary)" }
 
     EvidenceFile:
       type: object
@@ -1842,7 +1951,7 @@ components:
         status: { $ref: "#/components/schemas/ReportStatus" }
         dataAsOf: { type: string, format: date-time, description: เวลาของข้อมูลใน snapshot พิมพ์บนรายงาน }
         checksum: { type: string, description: SHA-256 ของ snapshot }
-        snapshot: { type: object, additionalProperties: true, description: ข้อมูลรวมที่ใช้สร้าง PDF XLSX และ IF05 ไม่มีข้อมูลรายบุคคล (ADR-03) }
+        snapshot: { type: object, additionalProperties: true, description: ข้อมูลรวมที่ใช้สร้าง PDF หน้าพิมพ์ และ IF05 ไม่มีข้อมูลรายบุคคล (ADR-03) }
         certifiedBy: { type: [string, "null"] }
         certifiedAt: { type: [string, "null"], format: date-time }
         exportedAt: { type: [string, "null"], format: date-time }
@@ -1959,10 +2068,10 @@ components:
               course_code: { type: [string, "null"] }
         target_count: { type: [integer, "null"], minimum: 1, description: จำนวนเป้าหมาย Master ไม่บังคับ ถ้าไม่มีให้ใส่ null พร้อม missing_reason ห้ามใส่ 0 แทนค่าที่ไม่มี }
         registered: { type: integer, minimum: 0 }
-        attended: { type: integer, minimum: 0 }
+        attended: { type: [integer, "null"], minimum: 0, description: null พร้อม missing_reason เมื่อยังไม่มีการบันทึกการเข้าร่วม (P5-FR05.05) }
         reflection_received: { type: [integer, "null"], minimum: 0, description: null พร้อม missing_reason เมื่อยังไม่เปิดรับ Reflection }
         outcome_result: { type: [string, "null"], description: ผลตามเป้าหมาย (P5-FR05.04) }
-        reflection_summary: { type: [string, "null"], description: สรุปที่ผู้จัดเขียน ไม่ใช่คำตอบรายบุคคล }
+        reflection_summary: { type: [string, "null"], description: ข้อความสรุปที่ผู้จัดเขียน (P5-FR05.04) ไม่ใช่คำตอบรายบุคคล }
         certified_at: { type: string, format: date-time }
         data_as_of: { type: string, format: date-time }
         file_refs: { type: array, maxItems: 10, items: { type: string }, description: source_file_id ใน attachments ไม่เกิน 10 ไฟล์ต่อ record }
