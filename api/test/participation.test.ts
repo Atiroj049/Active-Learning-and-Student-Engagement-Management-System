@@ -195,6 +195,43 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     expect((await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, capacity: 2 })).status).toBe(200);
   });
 
+  it('refuses to lower the hours of a day, or stop counting hours, below what is recorded (P5-FR01.07)', async () => {
+    const id = await activity();
+    await register(S1, id);
+    await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 5 });
+    const act = (await get('T001', `/api/v1/activities/${id}`)).body;
+    const save = (over: object) => send('T001', 'put', `/api/v1/activities/${id}`, { ...act, ...over });
+    const max = (first: number, second = 3) => [act.days[1], act.days[0]].map((d, i) => ({ ...d, maxHours: i ? first : second }));
+
+    const low = await save({ name: 'ชื่อใหม่', days: max(4) });
+    expect(low.status).toBe(400);
+    expect(low.body).toMatchObject({ code: 'VALIDATION_ERROR', errors: { 'days.1.maxHours': expect.stringContaining('5 ชั่วโมง') } });
+    const off = await save({ countsHours: false });
+    expect(off.status).toBe(400);
+    expect(off.body.errors).toEqual({ countsHours: expect.stringContaining('5 ชั่วโมง') });
+    expect((await get('T001', `/api/v1/activities/${id}`)).body).toMatchObject({ name: act.name, countsHours: true, days: act.days });
+
+    expect((await save({ days: max(5, 1) })).status).toBe(200); // down to the recorded hours, and a day with no record
+    await record('T001', id, '2027-01-16', S1, { attended: false, evidence: 'ใบลงชื่อ', hours: 0, reason: 'บันทึกผิดคน' });
+    expect((await save({ countsHours: false })).status).toBe(200);
+  });
+
+  it('refuses hours above a limit that is being lowered at the same moment', async () => {
+    const id = await activity();
+    await register(S1, id);
+    const c = await db.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('UPDATE activities SET updated_at = now() WHERE id = $1', [id]);
+      await c.query("UPDATE activity_days SET max_hours = 2 WHERE activity_id = $1 AND day = '2027-01-16'", [id]);
+      const saving = record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 6 }).then((r) => r);
+      await new Promise((r) => setTimeout(r, 300)); // the save has read the old limit and now waits for this transaction
+      await c.query('COMMIT');
+      expect((await saving).body).toMatchObject({ code: 'VALIDATION_ERROR', errors: { hours: expect.any(String) } });
+    } finally { c.release(); }
+    expect((await get('T001', `/api/v1/activities/${id}/attendance?day=2027-01-16`)).body.rows[0].status).toBe('pending');
+  });
+
   it('counts registrations and pending rows on my activities', async () => {
     const id = await activity();
     await register(S1, id);

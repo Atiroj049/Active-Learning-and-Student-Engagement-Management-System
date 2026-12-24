@@ -95,6 +95,16 @@ export class ActivityRepository {
       await c.query('DELETE FROM activity_days WHERE activity_id = $1 AND NOT (day = ANY($2::date[]))', [id, a.days.map((d) => d.day)]);
       await c.query('DELETE FROM activity_outcomes WHERE activity_id = $1', [id]);
       await this.writeChildren(c, id, a);
+      // P5-FR01.07: hours already recorded must still fit. AttendanceRepository.save locks the same activity row
+      const over = (await c.query(`
+        SELECT to_char(t.day, 'YYYY-MM-DD') AS day, max(t.hours) AS hours FROM attendance t JOIN activity_days d USING (activity_id, day)
+        WHERE t.activity_id = $1 AND t.hours > CASE WHEN $2 THEN d.max_hours ELSE 0 END GROUP BY t.day ORDER BY t.day`, [id, a.countsHours])).rows;
+      if (over.length) {
+        const errors = a.countsHours
+          ? Object.fromEntries(over.map((o) => [`days.${a.days.findIndex((d) => d.day === o.day)}.maxHours`, `มีรายการที่บันทึกไว้แล้ว ${o.hours} ชั่วโมง ต้องไม่น้อยกว่านี้`]))
+          : { countsHours: `มีรายการที่บันทึกไว้แล้วสูงสุด ${Math.max(...over.map((o) => o.hours))} ชั่วโมง จึงเลิกนับชั่วโมงไม่ได้` };
+        throw new HttpError(400, `บันทึกไม่สำเร็จ: มี ${Object.keys(errors).length} ช่องต้องแก้ไข`, errors);
+      }
       // P5-FR04.02 must stay true after the days move; the answer window locks the same activity row
       const early = await c.query(`SELECT 1 FROM reflection_windows w WHERE w.activity_id = $1
         AND w.opens_at < (SELECT max(day + ends_at) FROM activity_days WHERE activity_id = $1) AT TIME ZONE 'Asia/Bangkok'`, [id]);
@@ -124,7 +134,6 @@ export class ActivityRepository {
 
   private async writeChildren(c: pg.PoolClient, id: number, a: ActivityInput) {
     for (const d of a.days) {
-      // shortcut: lowering max_hours keeps hours already recorded above it, re-check them when edit-after-record matters
       await c.query(`INSERT INTO activity_days (activity_id, day, starts_at, ends_at, max_hours) VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (activity_id, day) DO UPDATE SET starts_at = $3, ends_at = $4, max_hours = $5`,
         [id, d.day, d.startsAt, d.endsAt, d.maxHours]);

@@ -280,8 +280,9 @@ export function ActivityForm({ id }: { id?: string }) {
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-lg font-semibold">วันกิจกรรมและชั่วโมง</legend>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.countsHours} onChange={(e) => set({ countsHours: e.target.checked })} /> กิจกรรมนี้นับชั่วโมง
+              <input type="checkbox" {...err("countsHours")} checked={form.countsHours} onChange={(e) => set({ countsHours: e.target.checked })} /> กิจกรรมนี้นับชั่วโมง
             </label>
+            {errorText("countsHours")}
             <p className="text-sm text-muted-foreground">ไม่เลือก = ไม่นับชั่วโมง ระบบยังเก็บข้อมูลกิจกรรมและการเข้าร่วมตามปกติ</p>
             {errorText("days")}
             <table className="responsive-table w-full text-sm">

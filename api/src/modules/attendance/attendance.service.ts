@@ -46,6 +46,7 @@ export class AttendanceService {
     if (Object.keys(errors).length) throw new HttpError(400, `บันทึกไม่สำเร็จ: มี ${Object.keys(errors).length} ช่องต้องแก้ไข`, errors);
     const entry: Entry = { attended: b.attended as boolean, evidence, hours: hours as number };
     const result = await this.repo.save(activityId, studentRef, day, entry, by, reason);
+    if (result === 'over_max') throw new HttpError(400, 'บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข', { hours: 'ชั่วโมงสูงสุดของวันนี้เพิ่งถูกแก้ไข กรุณาโหลดหน้าใหม่แล้วบันทึกอีกครั้ง' });
     if (result === 'reason_required') throw new HttpError(400, 'แก้รายการที่ตรวจสอบแล้วต้องระบุเหตุผล', { reason: 'กรุณาระบุเหตุผลก่อนบันทึกการแก้ไข' }, 'REASON_REQUIRED');
   }
 

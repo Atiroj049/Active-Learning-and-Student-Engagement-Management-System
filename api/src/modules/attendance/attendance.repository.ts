@@ -30,9 +30,14 @@ export class AttendanceRepository {
   }
 
   // Insert, or replace the current value and log old/new (ADR-03, FR03.03). 'reason_required' leaves the row as it was.
-  save(activityId: number, studentRef: string, day: string, e: Entry, by: string, reason: string): Promise<'saved' | 'unchanged' | 'reason_required'> {
+  save(activityId: number, studentRef: string, day: string, e: Entry, by: string, reason: string): Promise<'saved' | 'unchanged' | 'reason_required' | 'over_max'> {
     return inTransaction(this.db, async (c) => {
       const key = [activityId, studentRef, day];
+      // The limit may have been lowered since the caller read it; the lock keeps it still until this save ends (P5-FR01.07)
+      await c.query('SELECT 1 FROM activities WHERE id = $1 FOR SHARE', [activityId]);
+      const limit = (await c.query(`SELECT CASE WHEN a.counts_hours THEN d.max_hours ELSE 0 END AS max
+        FROM activities a JOIN activity_days d ON d.activity_id = a.id WHERE a.id = $1 AND d.day = $2`, [activityId, day])).rows[0];
+      if (e.hours > limit?.max) return 'over_max';
       const old = (await c.query('SELECT attended, evidence, hours FROM attendance WHERE activity_id = $1 AND student_ref = $2 AND day = $3 FOR UPDATE', key)).rows[0];
       if (!old) {
         await c.query('INSERT INTO attendance (activity_id, student_ref, day, attended, evidence, hours, recorded_by) VALUES ($1, $2, $3, $4, $5, $6, $7)',
