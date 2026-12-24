@@ -7,32 +7,34 @@ import { PageTitle } from "@/components/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileButton } from "@/components/ui/file-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { selectClass, textareaClass } from "@/lib/utils";
-import { api, type Activity, type ActivityDay, type Reference } from "@/lib/api";
+import { api, type Activity, type ActivityDay, type ApiError, type Outcome, type Reference } from "@/lib/api";
 
 type Form = {
-  name: string; goal: string; activityType: string; location: string;
+  name: string; goal: string; description: string; activityType: string; location: string;
   needsApproval: boolean; approvalRef: string; unitActivityCode: string;
   countsHours: boolean; hoursCriteriaSource: string; capacity: string; registrationOpen: boolean;
   days: { key: number; day: string; startsAt: string; endsAt: string; maxHours: string }[];
   plos: string[]; courseCode: string; clos: string[];
 };
 
+const POSTER_MAX_MB = 5; // same as POSTER_MAX_MB in the API, which decides
 let lastKey = 0;
 const newDay = () => ({ key: ++lastKey, day: "", startsAt: "09:00", endsAt: "16:00", maxHours: "" });
 
 const EMPTY: Form = {
-  name: "", goal: "", activityType: "", location: "", needsApproval: true, approvalRef: "", unitActivityCode: "",
+  name: "", goal: "", description: "", activityType: "", location: "", needsApproval: true, approvalRef: "", unitActivityCode: "",
   countsHours: true, hoursCriteriaSource: "ประกาศ มทร.ล้านนา เรื่อง การออกใบรับรองเข้าร่วมกิจกรรมเสริมหลักสูตร พ.ศ. 2567 ข้อ 8",
   capacity: "", registrationOpen: false, days: [newDay()],
   plos: [], courseCode: "", clos: [],
 };
 
 const LABELS: Record<string, string> = {
-  name: "ชื่อกิจกรรม", goal: "เป้าหมาย", activityType: "ประเภทกิจกรรม", location: "สถานที่",
+  name: "ชื่อกิจกรรม", goal: "เป้าหมาย", description: "คำอธิบายกิจกรรม", poster: "โปสเตอร์", posterAlt: "คำอธิบายภาพโปสเตอร์", activityType: "ประเภทกิจกรรม", location: "สถานที่",
   needsApproval: "การขออนุมัติ", approvalRef: "เลขอ้างอิงการอนุมัติ", unitActivityCode: "รหัสกิจกรรมของหน่วยงาน",
   hoursCriteriaSource: "แหล่งอ้างอิงเกณฑ์ชั่วโมง", countsHours: "การนับชั่วโมง", capacity: "จำนวนรับสูงสุด", days: "วันกิจกรรม", outcomes: "ผลลัพธ์การเรียนรู้",
 };
@@ -48,7 +50,7 @@ const Req = () => <span className="text-destructive" aria-hidden> *</span>;
 function fromActivity(a: Activity): Form {
   const clo = a.outcomes.filter((o) => o.kind === "CLO");
   return {
-    name: a.name, goal: a.goal, activityType: a.activityType, location: a.location,
+    name: a.name, goal: a.goal, description: a.description ?? "", activityType: a.activityType, location: a.location,
     needsApproval: a.needsApproval, approvalRef: a.approvalRef ?? "", unitActivityCode: a.unitActivityCode ?? "",
     countsHours: a.countsHours, hoursCriteriaSource: a.hoursCriteriaSource ?? EMPTY.hoursCriteriaSource,
     capacity: a.capacity?.toString() ?? "", registrationOpen: a.registrationOpen,
@@ -66,6 +68,10 @@ export function ActivityForm({ id }: { id?: string }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
   const [savedId, setSavedId] = useState(id); // set once a new activity is created, so a retry updates it instead of creating another
+  const [chosen, setChosen] = useState<Outcome[]>([]); // what this activity already has, perhaps from an older version (P5-FR01.03)
+  const [posterAlt, setPosterAlt] = useState<string | null>(null); // of the saved poster; null = no poster
+  const [newPoster, setNewPoster] = useState<{ file: File; url: string; alt: string } | null>(null);
+  const [removePoster, setRemovePoster] = useState(false);
   const [saving, setSaving] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -76,6 +82,8 @@ export function ActivityForm({ id }: { id?: string }) {
       if (!r.ok) return setSummary("ไม่พบกิจกรรม");
       setForm(fromActivity(r.data));
       setInitialOpen(r.data.registrationOpen);
+      setChosen(r.data.outcomes);
+      setPosterAlt(r.data.posterAlt);
     }).catch(() => setSummary("โหลดกิจกรรมไม่สำเร็จ กรุณารีเฟรชหน้านี้"));
   }, [id]);
 
@@ -100,9 +108,10 @@ export function ActivityForm({ id }: { id?: string }) {
     if ((document.getElementById(fieldId("capacity")) as HTMLInputElement).validity.badInput) {
       return fail("บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข", { capacity: "ต้องเป็นตัวเลข หรือเว้นว่างเมื่อไม่จำกัด" });
     }
+    if (newPoster && !newPoster.alt.trim()) return fail("บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข", { posterAlt: "กรุณาอธิบายภาพ" });
     setSaving(true);
     const body = {
-      name: f.name, goal: f.goal, activityType: f.activityType, location: f.location,
+      name: f.name, goal: f.goal, description: f.description, activityType: f.activityType, location: f.location,
       needsApproval: f.needsApproval, approvalRef: f.approvalRef, unitActivityCode: f.unitActivityCode,
       countsHours: f.countsHours, hoursCriteriaSource: f.hoursCriteriaSource,
       capacity: f.capacity.trim() === "" ? null : Number(f.capacity),
@@ -120,6 +129,13 @@ export function ActivityForm({ id }: { id?: string }) {
       if (f.registrationOpen !== initialOpen) {
         const p = await api(`/activities/${r.data.id}/registration`, { method: "PATCH", body: JSON.stringify({ open: f.registrationOpen }) });
         if (!p.ok) return fail("บันทึกกิจกรรมแล้ว แต่เปลี่ยนสถานะรับลงทะเบียนไม่สำเร็จ กรุณากดบันทึกอีกครั้ง");
+        setInitialOpen(f.registrationOpen);
+      }
+      if (newPoster || (removePoster && posterAlt !== null)) {
+        const poster = new FormData();
+        if (newPoster) { poster.append("file", newPoster.file); poster.append("alt", newPoster.alt); }
+        const p = await api<ApiError>(`/activities/${r.data.id}/poster`, newPoster ? { method: "PUT", body: poster } : { method: "DELETE" });
+        if (!p.ok) return fail(`บันทึกกิจกรรมแล้ว แต่บันทึกโปสเตอร์ไม่สำเร็จ: ${p.data?.message ?? "กรุณากดบันทึกอีกครั้ง"}`, { poster: p.data?.errors?.file ?? p.data?.errors?.alt ?? p.data?.message ?? "บันทึกไม่สำเร็จ" });
       }
       router.push("/organizer/activities");
     } catch {
@@ -135,7 +151,19 @@ export function ActivityForm({ id }: { id?: string }) {
     setTimeout(() => summaryRef.current?.focus());
   }
 
-  const course = ref?.courses.find((c) => c.code === form.courseCode);
+  function choosePoster(file: File | null) {
+    if (newPoster) URL.revokeObjectURL(newPoster.url);
+    const tooLarge = !!file && file.size > POSTER_MAX_MB * 1024 * 1024;
+    setNewPoster(file && !tooLarge ? { file, url: URL.createObjectURL(file), alt: newPoster?.alt ?? "" } : null);
+    setErrors(({ poster: _, ...rest }) => (tooLarge ? { ...rest, poster: `ภาพต้องไม่เกิน ${POSTER_MAX_MB} MB` } : rest));
+  }
+
+  // An outcome that left the reference data stays selectable on the activity that has it
+  const oldItem = (o: Outcome) => ({ code: o.code, label: `(เลือกไว้เดิม รุ่น ${o.version})` });
+  const plos = ref && [...ref.plos, ...chosen.filter((o) => o.kind === "PLO" && !ref.plos.some((p) => p.code === o.code)).map(oldItem)];
+  const oldClos = chosen.filter((o) => o.kind === "CLO" && !ref?.courses.find((c) => c.code === o.courseCode)?.clos.some((c) => c.code === o.code));
+  const oldCourses = [...new Set(oldClos.map((o) => o.courseCode!))].filter((code) => !ref?.courses.some((c) => c.code === code));
+  const clos = [...(ref?.courses.find((c) => c.code === form.courseCode)?.clos ?? []), ...oldClos.filter((o) => o.courseCode === form.courseCode).map(oldItem)];
   const title = id ? "แก้ไขกิจกรรม" : "สร้างกิจกรรม";
 
   return (
@@ -176,6 +204,11 @@ export function ActivityForm({ id }: { id?: string }) {
               <textarea {...err("goal")} className={textareaClass} value={form.goal} onChange={(e) => set({ goal: e.target.value })} required />
               {errorText("goal")}
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={fieldId("description")}>คำอธิบายกิจกรรม (ไม่บังคับ)</Label>
+              <textarea {...err("description")} className={textareaClass} maxLength={5000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+              {errorText("description")}
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={fieldId("activityType")}>ประเภทกิจกรรม<Req /></Label>
@@ -191,6 +224,32 @@ export function ActivityForm({ id }: { id?: string }) {
                 {errorText("location")}
               </div>
             </div>
+          </fieldset>
+        </Card>
+
+        <Card className="p-5">
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-lg font-semibold">โปสเตอร์ (ไม่บังคับ)</legend>
+            {/* eslint-disable @next/next/no-img-element -- a private image and a local preview, the optimizer cannot fetch either */}
+            {newPoster ? <img src={newPoster.url} alt="ตัวอย่างโปสเตอร์ที่เลือก" className="max-h-64 self-start rounded-lg border" />
+              : posterAlt !== null && !removePoster && <img src={`/api/v1/activities/${id}/poster`} alt={posterAlt} className="max-h-64 self-start rounded-lg border" />}
+            {/* eslint-enable @next/next/no-img-element */}
+            <div className="flex flex-wrap items-center gap-2">
+              <FileButton id={fieldId("poster")} accept=".jpg,.jpeg,.png" disabled={saving} describedBy="poster-hint" onChoose={choosePoster}>{newPoster || posterAlt !== null ? "เปลี่ยนภาพ" : "เลือกภาพ"}</FileButton>
+              {newPoster && <Button type="button" variant="ghost" onClick={() => choosePoster(null)}>ยกเลิกภาพที่เลือก</Button>}
+              {!newPoster && posterAlt !== null && (
+                <Button type="button" variant="ghost" onClick={() => setRemovePoster(!removePoster)}>{removePoster ? "ไม่ลบโปสเตอร์" : "ลบโปสเตอร์"}</Button>
+              )}
+            </div>
+            <p id="poster-hint" className="text-sm text-muted-foreground">JPG หรือ PNG ไม่เกิน {POSTER_MAX_MB} MB จำนวน 1 ภาพ{removePoster && !newPoster && " · ภาพเดิมจะถูกลบเมื่อกดบันทึกกิจกรรม"}</p>
+            {errorText("poster")}
+            {newPoster && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={fieldId("posterAlt")}>คำอธิบายภาพโปสเตอร์<Req /></Label>
+                <Input {...err("posterAlt")} maxLength={250} placeholder="บอกข้อความสำคัญบนภาพ สำหรับผู้ที่มองไม่เห็นภาพ" value={newPoster.alt} onChange={(e) => setNewPoster({ ...newPoster, alt: e.target.value })} />
+                {errorText("posterAlt")}
+              </div>
+            )}
           </fieldset>
         </Card>
 
@@ -285,7 +344,7 @@ export function ActivityForm({ id }: { id?: string }) {
             <p className="text-sm text-muted-foreground">ข้อมูลอ้างอิงกลาง IF01 · รุ่น {ref?.version ?? "—"} (ระบบเก็บรหัสและรุ่นที่เลือก)</p>
             {errorText("outcomes")}
             <div className="flex flex-col gap-2 text-sm">
-              {ref?.plos.map((p) => (
+              {plos?.map((p) => (
                 <label key={p.code} className="flex items-center gap-2">
                   <input type="checkbox" checked={form.plos.includes(p.code)} onChange={() => set({ plos: toggleIn(form.plos, p.code) })} />
                   <span><b>{p.code}</b> {p.label}</span>
@@ -297,10 +356,11 @@ export function ActivityForm({ id }: { id?: string }) {
               <select id="f-course" className={selectClass} value={form.courseCode} onChange={(e) => set({ courseCode: e.target.value, clos: [] })}>
                 <option value="">ไม่เลือก CLO</option>
                 {ref?.courses.map((c) => <option key={c.code} value={c.code}>{c.code} {c.label}</option>)}
+                {oldCourses.map((code) => <option key={code} value={code}>{code} (เลือกไว้เดิม)</option>)}
               </select>
             </div>
             <div className="flex flex-col gap-2 text-sm">
-              {course?.clos.map((c) => (
+              {clos.map((c) => (
                 <label key={c.code} className="flex items-center gap-2">
                   <input type="checkbox" checked={form.clos.includes(c.code)} onChange={() => set({ clos: toggleIn(form.clos, c.code) })} />
                   <span><b>{c.code}</b> {c.label}</span>
@@ -323,12 +383,12 @@ export function ActivityForm({ id }: { id?: string }) {
               <span>สถานะรับลงทะเบียน</span>
               <Switch checked={form.registrationOpen} onChange={(v) => set({ registrationOpen: v })} label="สถานะรับลงทะเบียน" />
             </div>
-            <p className="text-sm text-muted-foreground">เปิดให้นักศึกษาทุกชั้นปีลงทะเบียน (คุณสมบัติผู้มีสิทธิ์ยังรอข้อยุติ TBD-09)</p>
+            <p className="text-sm text-muted-foreground">เปิดให้นักศึกษาทุกชั้นปีลงทะเบียน</p>
           </fieldset>
         </Card>
 
         <Card className="p-5 text-sm text-muted-foreground">
-          Reflection (3 ข้อ) และการมอบสิทธิ์ผู้บันทึกการเข้าร่วม จะเพิ่มในรอบถัดไป
+          หลังบันทึกแล้ว กำหนดคำถาม Reflection ได้จากหน้า “สรุปผล” และมอบสิทธิ์ผู้บันทึกการเข้าร่วมได้จากปุ่ม “ผู้บันทึก” ในหน้ากิจกรรมของฉัน
         </Card>
 
         <div className="flex justify-end gap-2">

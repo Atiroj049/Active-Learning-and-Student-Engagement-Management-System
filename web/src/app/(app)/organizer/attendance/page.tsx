@@ -136,6 +136,12 @@ export default function AttendancePage() {
             ))}
           </div>
         </fieldset>
+        {activityId && (
+          <span className="flex flex-wrap gap-2">
+            <Link href={`/organizer/attendance/${activityId}/registrations`} className={buttonVariants({ variant: "outline" })}>รายชื่อผู้ลงทะเบียน</Link>
+            <Link href={`/organizer/attendance/${activityId}/history`} className={buttonVariants({ variant: "outline" })}>ประวัติการแก้ไข</Link>
+          </span>
+        )}
         {eticketEnabled && activityId && day && (
           <Link href={`/organizer/attendance/scan?${new URLSearchParams({ activity: activityId, day })}`} className={buttonVariants()}>สแกน E-ticket</Link>
         )}

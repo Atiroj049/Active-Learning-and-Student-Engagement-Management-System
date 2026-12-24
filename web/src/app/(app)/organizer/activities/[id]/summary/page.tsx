@@ -4,16 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PageTitle } from "@/components/app-shell";
+import { PersonalDataSection } from "@/components/personal-data-section";
 import { ReflectionStatus } from "@/components/reflection-status";
+import { ReportSection } from "@/components/report-section";
 import { TextAreaField } from "@/components/text-area-field";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api, formatDateTime, type Activity, type ActivityOutcome, type ActivityTotals, type ApiError, type ReflectionAnswer, type ReflectionForm } from "@/lib/api";
 
-type Data = { name: string; totals: ActivityTotals; form: ReflectionForm | null; answers: ReflectionAnswer[] };
+type Data = { activity: Activity; totals: ActivityTotals; form: ReflectionForm | null; answers: ReflectionAnswer[] };
 
-// SC-07: totals, answers and outcome (P5-FR05.01, P5-FR05.04, P5-FR05.05). Reports come with the report slice.
+// SC-07: totals, answers, outcome and reports (P5-FR05.01, P5-FR05.04, P5-FR05.05, P5-FR06)
 export default function SummaryPage() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Data | null>(null);
@@ -25,7 +27,7 @@ export default function SummaryPage() {
       api<ReflectionForm>(`/activities/${id}/reflection`), api<ReflectionAnswer[]>(`/activities/${id}/reflection/answers`),
     ]).then(([a, totals, form, answers]) => {
       if (!a.ok || !totals.ok || !answers.ok || (!form.ok && form.status !== 404)) return setLoadError(totals.data?.message ?? "โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่");
-      setData({ name: a.data.name, totals: totals.data, form: form.ok ? form.data : null, answers: answers.data });
+      setData({ activity: a.data, totals: totals.data, form: form.ok ? form.data : null, answers: answers.data });
     }).catch(() => setLoadError("เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่"));
   }, [id]);
 
@@ -34,12 +36,16 @@ export default function SummaryPage() {
       <nav aria-label="breadcrumb" className="mb-3 text-sm text-muted-foreground">
         <Link href="/organizer/activities" className="hover:underline">กิจกรรมของฉัน</Link> / สรุปผล
       </nav>
-      <PageTitle title="สรุปผลกิจกรรม" sub={data?.name} />
+      <PageTitle title="สรุปผลกิจกรรม" sub={data?.activity.name}>
+        <Link href="/organizer/hours" className={buttonVariants({ variant: "outline" })}>สรุปชั่วโมงรายบุคคล</Link>
+      </PageTitle>
       {loadError ? <Alert tone="no" title={loadError} /> : !data ? <p className="text-muted-foreground">กำลังโหลด…</p> : (
         <div className="flex flex-col gap-4">
           <Totals id={id} t={data.totals} />
           <Reflections id={id} form={data.form} answers={data.answers} />
           <OutcomeForm id={id} saved={data.totals.outcome} />
+          <ReportSection activity={data.activity} />
+          <PersonalDataSection activity={data.activity} />
         </div>
       )}
     </>

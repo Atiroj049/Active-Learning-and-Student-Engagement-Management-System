@@ -69,6 +69,14 @@ export default function ActivityDetailPage() {
             <h1 className="text-2xl font-semibold">{activity.name}</h1>
             <p className="text-sm text-muted-foreground">ผู้จัด: {activity.organizerName}</p>
           </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private image behind the session, the optimizer cannot fetch it */}
+          {activity.posterAlt && <img src={`/api/v1/activities/${activity.id}/poster`} alt={activity.posterAlt} className="max-h-[36rem] w-full rounded-lg border bg-secondary object-contain" />}
+          {activity.description && (
+            <section>
+              <h2 className="mb-1 text-lg font-semibold">รายละเอียด</h2>
+              <p className="whitespace-pre-line break-words">{activity.description}</p>
+            </section>
+          )}
           <section>
             <h2 className="mb-1 text-lg font-semibold">เป้าหมาย</h2>
             <p>{activity.goal}</p>

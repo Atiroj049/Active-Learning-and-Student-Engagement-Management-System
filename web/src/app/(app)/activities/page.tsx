@@ -1,42 +1,51 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageTitle } from "@/components/app-shell";
+import { ActivitySearch } from "@/components/activity-search";
 import { ActivityCardHead, typeLabel } from "@/components/activity-status";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { buttonVariants } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { selectClass } from "@/lib/utils";
-import { api, type ActivitySummary, type Reference } from "@/lib/api";
+import { api, type ActivitySummary, type ApiError, type Reference } from "@/lib/api";
 
 
+// SC-01: list, search (P5-FR01.08) and pins (P5-FR02.08)
 export default function ActivitiesPage() {
   const [items, setItems] = useState<ActivitySummary[] | null>(null);
   const [ref, setRef] = useState<Reference | null>(null);
-  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
   const [type, setType] = useState("");
   const [open, setOpen] = useState("");
 
-  useEffect(() => {
-    api<ActivitySummary[]>("/activities").then((r) => setItems(r.ok ? r.data : []));
-    api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
-  }, []);
+  const load = useCallback((search: string) => api<ActivitySummary[] & ApiError>(`/activities?${search}`).then((r) => {
+    if (!r.ok) return r.data?.message ?? "โหลดรายการกิจกรรมไม่สำเร็จ กรุณาลองใหม่";
+    setItems(r.data);
+    setQuery(search);
+    return "";
+  }).catch(() => "เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่"), []);
 
-  const shown = useMemo(() => (items ?? []).filter((a) =>
-    (!q || `${a.name} ${a.location}`.toLowerCase().includes(q.toLowerCase()))
-    && (!type || a.activityType === type)
-    && (!open || String(a.registrationOpen) === open)), [items, q, type, open]);
+  useEffect(() => {
+    load("").then(setError);
+    api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
+  }, [load]);
+
+  async function pin(a: ActivitySummary) {
+    const r = await api<ApiError | null>(`/activities/${a.id}/pin`, { method: a.pinned ? "DELETE" : "PUT" }).catch(() => null);
+    setError(r?.ok ? await load(query) : r?.data?.message ?? "เปลี่ยนการปักหมุดไม่สำเร็จ กรุณาลองใหม่");
+  }
+
+  const shown = (items ?? []).filter((a) => (!type || a.activityType === type) && (!open || String(a.registrationOpen) === open));
 
   return (
     <>
       <PageTitle title="รายการกิจกรรม" sub="กิจกรรมที่หลักสูตรรับผิดชอบ" />
-      <Card className="mb-4 grid gap-3 p-4 md:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="q">ค้นหากิจกรรม</Label>
-          <Input id="q" placeholder="ชื่อกิจกรรม หรือสถานที่" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
+      <ActivitySearch onSearch={load}>
+        <div className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="type">ประเภท</Label>
           <select id="type" className={selectClass} value={type} onChange={(e) => setType(e.target.value)}>
@@ -52,12 +61,14 @@ export default function ActivitiesPage() {
             <option value="false">ปิดรับ</option>
           </select>
         </div>
-      </Card>
+        </div>
+      </ActivitySearch>
+      {error && <Alert tone="no" title={error} className="mb-4" />}
 
-      {items === null ? <p className="text-muted-foreground">กำลังโหลด…</p>
+      {items === null ? !error && <p className="text-muted-foreground">กำลังโหลด…</p>
         : shown.length === 0 ? (
           <Card className="p-8 text-center text-muted-foreground">
-            {items.length === 0 ? "ยังไม่มีกิจกรรม" : "ไม่พบกิจกรรมที่ตรงกับตัวกรอง"}
+            {items.length === 0 && !query ? "ยังไม่มีกิจกรรม" : "ไม่พบกิจกรรมที่ตรงกับตัวกรอง"}
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -66,9 +77,16 @@ export default function ActivitiesPage() {
                 <ActivityCardHead a={a} typeName={typeLabel(ref, a.activityType)} />
                 <div className="mt-auto flex items-center justify-between gap-3 pt-2">
                   <span className="text-sm">{a.capacity ? `รับ ${a.capacity} คน` : "ไม่จำกัดจำนวน"}</span>
-                  <Link href={`/activities/${a.id}`} className={buttonVariants({ variant: a.registrationOpen ? "default" : "outline", size: "sm" })}>
-                    ดูรายละเอียด
-                  </Link>
+                  <span className="flex gap-2">
+                    {a.pinned !== undefined && (
+                      <Button variant="outline" size="sm" onClick={() => pin(a)}>
+                        {a.pinned ? "★ เลิกปักหมุด" : "☆ ปักหมุด"}<span className="sr-only"> {a.name}</span>
+                      </Button>
+                    )}
+                    <Link href={`/activities/${a.id}`} className={buttonVariants({ variant: a.registrationOpen ? "default" : "outline", size: "sm" })}>
+                      ดูรายละเอียด<span className="sr-only"> {a.name}</span>
+                    </Link>
+                  </span>
                 </div>
               </Card>
             ))}

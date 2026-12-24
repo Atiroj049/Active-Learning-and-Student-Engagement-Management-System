@@ -1,24 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageTitle } from "@/components/app-shell";
+import { ActivitySearch } from "@/components/activity-search";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { ActivityCardHead, typeLabel } from "@/components/activity-status";
-import { api, type ActivitySummary, type Reference } from "@/lib/api";
+import { api, REPORT_STATUS, type ActivitySummary, type ApiError, type Reference } from "@/lib/api";
 
 export default function MyActivitiesPage() {
   const [items, setItems] = useState<ActivitySummary[] | null>(null);
   const [ref, setRef] = useState<Reference | null>(null);
   const [error, setError] = useState("");
 
+  const [searched, setSearched] = useState(false);
+  const load = useCallback((search: string) => api<ActivitySummary[] & ApiError>(`/activities?mine=1&${search}`).then((r) => {
+    if (!r.ok) return r.data?.message ?? "โหลดรายการกิจกรรมไม่สำเร็จ กรุณาลองใหม่";
+    setItems(r.data);
+    setSearched(!!search);
+    return "";
+  }).catch(() => "เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่"), []);
+
   useEffect(() => {
-    api<ActivitySummary[]>("/activities?mine=1").then((r) => setItems(r.ok ? r.data : []));
+    load("").then(setError);
     api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
-  }, []);
+  }, [load]);
 
   // FR02.01: the new state applies to registration requests received after this change
   async function toggle(a: ActivitySummary, open: boolean) {
@@ -35,20 +44,20 @@ export default function MyActivitiesPage() {
       <PageTitle title="กิจกรรมของฉัน" sub="เฉพาะกิจกรรมที่คุณรับผิดชอบ">
         <Link href="/organizer/activities/new" className={buttonVariants()}>+ สร้างกิจกรรม</Link>
       </PageTitle>
+      <ActivitySearch onSearch={load} />
       {error && <Alert tone="no" title={error} className="mb-3" />}
-      {items === null ? <p className="text-muted-foreground">กำลังโหลด…</p>
+      {items === null ? !error && <p className="text-muted-foreground">กำลังโหลด…</p>
         : items.length === 0 ? (
-          <Card className="p-8 text-center text-muted-foreground">ยังไม่มีกิจกรรม กด “+ สร้างกิจกรรม” เพื่อเริ่ม</Card>
+          <Card className="p-8 text-center text-muted-foreground">{searched ? "ไม่พบกิจกรรมที่ตรงกับคำค้น" : "ยังไม่มีกิจกรรม กด “+ สร้างกิจกรรม” เพื่อเริ่ม"}</Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {items.map((a) => (
               <Card key={a.id} className="flex flex-col gap-2 p-5">
                 <ActivityCardHead a={a} typeName={typeLabel(ref, a.activityType)} />
-                {/* shortcut: reports come with their own slice; "ยังไม่มี" until then */}
                 <dl className="grid grid-cols-3 gap-2 border-t pt-3 text-sm">
-                  <div><dt className="text-muted-foreground">ลงทะเบียน/รับ</dt><dd>{a.registeredCount}/{a.capacity ?? "ไม่จำกัด"}</dd></div>
+                  <div><dt className="text-muted-foreground">ลงทะเบียน/รับ</dt><dd><Link href={`/organizer/attendance/${a.id}/registrations`} className="underline">{a.registeredCount}/{a.capacity ?? "ไม่จำกัด"}<span className="sr-only"> ดูรายชื่อผู้ลงทะเบียน {a.name}</span></Link></dd></div>
                   <div><dt className="text-muted-foreground">รอตรวจสอบ</dt><dd>{a.pendingCount} รายการ</dd></div>
-                  <div><dt className="text-muted-foreground">รายงานล่าสุด</dt><dd className="text-muted-foreground">ยังไม่มี</dd></div>
+                  <div><dt className="text-muted-foreground">รายงานล่าสุด</dt><dd>{a.latestReport ? `รุ่น ${a.latestReport.version} · ${REPORT_STATUS[a.latestReport.status]}` : "ยังไม่มี"}</dd></div>
                 </dl>
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
                   <span className="flex items-center gap-2 text-sm">

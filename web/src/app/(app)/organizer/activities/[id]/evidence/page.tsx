@@ -7,16 +7,15 @@ import { PageTitle } from "@/components/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileButton } from "@/components/ui/file-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, formatDateTime, type Activity, type EvidenceFile } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { api, formatDateTime, formatSize, type Activity, type EvidenceFile } from "@/lib/api";
 
 const MAX_MB = 20; // same as EVIDENCE_MAX_MB in the API, which decides; this only saves a long upload that would be refused
 const TYPE_LABEL: Record<string, string> = { "application/pdf": "PDF", "image/jpeg": "JPG", "image/png": "PNG" };
-const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-// The evidence part of SC-07 (P5-FR06.01, P5-CFR02); it moves into the summary page when that page is built
+// The evidence part of SC-07 (P5-FR06.01, P5-CFR02); a report version picks its files from here
 export default function EvidencePage() {
   const { id } = useParams<{ id: string }>();
   const [name, setName] = useState("");
@@ -94,10 +93,7 @@ export default function EvidencePage() {
             <form onSubmit={upload} className="flex flex-col gap-4">
               <h2 className="text-lg font-semibold">แนบไฟล์หลักฐาน</h2>
               <div className="flex flex-col gap-1.5">
-                {/* The native input stays focusable; its label is the visible button, because the native text follows the browser's language */}
-                <input ref={input} id="file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="file-hint file-name" disabled={busy}
-                  onChange={(e) => choose(e.target.files?.[0] ?? null)} className="peer sr-only" />
-                <label htmlFor="file" className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer self-start peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-disabled:opacity-50")}>เลือกไฟล์</label>
+                <FileButton ref={input} id="file" name="file" accept=".pdf,.jpg,.jpeg,.png" describedBy="file-hint file-name" disabled={busy} onChoose={choose}>เลือกไฟล์</FileButton>
                 <p id="file-name" className="break-words text-sm">{file ? `${file.name} (${formatSize(file.size)})` : "ยังไม่ได้เลือกไฟล์"}</p>
                 <p id="file-hint" className="text-sm text-muted-foreground">PDF, JPG หรือ PNG ไม่เกิน {MAX_MB} MB ต่อไฟล์ ถ้าชื่อซ้ำ ระบบเก็บเป็นรุ่นถัดไป</p>
               </div>
