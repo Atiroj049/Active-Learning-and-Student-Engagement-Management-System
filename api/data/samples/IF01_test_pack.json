@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "interface_id": "IF01",
+  "source_system": "P1P2",
+  "target_system": "P5",
+  "batch_id": "TEST-IF01-001",
+  "exported_at": "2026-12-24T09:00:00+07:00",
+  "period": {
+    "academic_year_id": "AY2569",
+    "term_id": "2"
+  },
+  "records": [
+    {
+      "source_record_id": "TEST-PROG-SE",
+      "source_record_version": 1,
+      "data": {
+        "kind": "programme",
+        "code": "TEST-SE",
+        "version": "1",
+        "label": "หลักสูตรวิศวกรรมซอฟต์แวร์ (ข้อมูลทดสอบ)",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-TERM-2569-1",
+      "source_record_version": 1,
+      "data": {
+        "kind": "term",
+        "code": "1",
+        "version": null,
+        "label": "ภาคการศึกษา 1/2569",
+        "parent_code": "AY2569",
+        "valid_from": "2026-06-01",
+        "valid_to": "2026-10-31"
+      }
+    },
+    {
+      "source_record_id": "TEST-TERM-2569-2",
+      "source_record_version": 1,
+      "data": {
+        "kind": "term",
+        "code": "2",
+        "version": null,
+        "label": "ภาคการศึกษา 2/2569",
+        "parent_code": "AY2569",
+        "valid_from": "2026-11-01",
+        "valid_to": "2027-03-31"
+      }
+    },
+    {
+      "source_record_id": "TEST-COURSE-ENGSE203",
+      "source_record_version": 1,
+      "data": {
+        "kind": "course",
+        "code": "ENGSE203",
+        "version": "1",
+        "label": "การเขียนโปรแกรมเว็บ",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-PLO-1",
+      "source_record_version": 1,
+      "data": {
+        "kind": "PLO",
+        "code": "PLO1",
+        "version": "TEST-2569.3",
+        "label": "ประยุกต์ความรู้คณิตศาสตร์และวิทยาการคอมพิวเตอร์ (ข้อมูลทดสอบ)",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-PLO-2",
+      "source_record_version": 1,
+      "data": {
+        "kind": "PLO",
+        "code": "PLO2",
+        "version": "TEST-2569.3",
+        "label": "ออกแบบและพัฒนาซอฟต์แวร์ตามความต้องการ (ข้อมูลทดสอบ)",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-PLO-3",
+      "source_record_version": 1,
+      "data": {
+        "kind": "PLO",
+        "code": "PLO3",
+        "version": "TEST-2569.3",
+        "label": "บริหารโครงการซอฟต์แวร์ (ข้อมูลทดสอบ)",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-PLO-4",
+      "source_record_version": 1,
+      "data": {
+        "kind": "PLO",
+        "code": "PLO4",
+        "version": "TEST-2569.3",
+        "label": "ทำงานเป็นทีมและสื่อสารอย่างมีประสิทธิภาพ (ข้อมูลทดสอบ)",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-PLO-5",
+      "source_record_version": 1,
+      "data": {
+        "kind": "PLO",
+        "code": "PLO5",
+        "version": "TEST-2569.3",
+        "label": "เรียนรู้ด้วยตนเองอย่างต่อเนื่อง (ข้อมูลทดสอบ)",
+        "parent_code": null,
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-CLO-ENGSE203-1",
+      "source_record_version": 1,
+      "data": {
+        "kind": "CLO",
+        "code": "CLO1",
+        "version": "TEST-2569.3",
+        "label": "อธิบายสถาปัตยกรรมเว็บ (ข้อมูลทดสอบ)",
+        "parent_code": "ENGSE203",
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-CLO-ENGSE203-2",
+      "source_record_version": 1,
+      "data": {
+        "kind": "CLO",
+        "code": "CLO2",
+        "version": "TEST-2569.3",
+        "label": "พัฒนาหน้าเว็บแบบ Responsive (ข้อมูลทดสอบ)",
+        "parent_code": "ENGSE203",
+        "valid_from": null,
+        "valid_to": null
+      }
+    },
+    {
+      "source_record_id": "TEST-CLO-ENGSE203-3",
+      "source_record_version": 1,
+      "data": {
+        "kind": "CLO",
+        "code": "CLO3",
+        "version": "TEST-2569.3",
+        "label": "พัฒนาเว็บแอปที่เชื่อมฐานข้อมูล (ข้อมูลทดสอบ)",
+        "parent_code": "ENGSE203",
+        "valid_from": null,
+        "valid_to": null
+      }
+    }
+  ],
+  "attachments": []
+}

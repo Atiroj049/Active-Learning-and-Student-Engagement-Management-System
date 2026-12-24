@@ -1,4 +1,5 @@
-import { ACTIVITY_TYPES, COURSES, OUTCOME_VERSION, PLOS } from '../reference/reference.data.js';
+import { ACTIVITY_TYPES } from '../reference/reference.data.js';
+import { MOCK_OUTCOMES, type Outcomes } from '../reference/reference.service.js';
 
 export type ActivityDay = { day: string; startsAt: string; endsAt: string; maxHours: number | null };
 export type Outcome = { kind: 'PLO' | 'CLO'; code: string; version: string; courseCode: string | null };
@@ -23,7 +24,8 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Dat
 type Raw = Record<string, unknown>; // untrusted JSON: every field is checked before use
 
 // Checks a request body against FR01.01–FR01.05, FR01.07, FR02.06. Returns the clean value or field → Thai message.
-export function validateActivity(input: unknown): { value?: ActivityInput; errors?: Record<string, string> } {
+// `reference` = the PLO/CLO in use; `saved` = what this activity already chose, which keeps its version (P5-FR01.03).
+export function validateActivity(input: unknown, reference: Outcomes = MOCK_OUTCOMES, saved: Outcome[] = []): { value?: ActivityInput; errors?: Record<string, string> } {
   const body = input as Raw | undefined;
   const errors: Record<string, string> = {};
   const required = (field: string, label: string) => {
@@ -87,13 +89,14 @@ export function validateActivity(input: unknown): { value?: ActivityInput; error
   const unknown: string[] = [];
   const outcomes: Outcome[] = rawOutcomes.map((o) => {
     const kind = o?.kind as Outcome['kind'], code = text(o?.code), courseCode = text(o?.courseCode) || null;
-    const known = kind === 'PLO'
-      ? PLOS.some((p) => p.code === code)
-      : kind === 'CLO' && !!COURSES.find((c) => c.code === courseCode)?.clos.some((c) => c.code === code);
+    const old = saved.find((s) => s.kind === kind && s.code === code && s.courseCode === (kind === 'CLO' ? courseCode : null));
+    const known = !!old || (kind === 'PLO'
+      ? reference.plos.some((p) => p.code === code)
+      : kind === 'CLO' && !!reference.courses.find((c) => c.code === courseCode)?.clos.some((c) => c.code === code));
     if (!known) unknown.push([courseCode, code || 'รหัสว่าง'].filter(Boolean).join(' '));
-    return { kind, code, version: OUTCOME_VERSION, courseCode: kind === 'CLO' ? courseCode : null };
+    return { kind, code, version: old?.version ?? reference.version, courseCode: kind === 'CLO' ? courseCode : null };
   });
-  if (unknown.length) errors.outcomes = `ไม่พบ ${unknown.join(', ')} ในข้อมูลอ้างอิงกลาง รุ่น ${OUTCOME_VERSION}`;
+  if (unknown.length) errors.outcomes = `ไม่พบ ${unknown.join(', ')} ในข้อมูลอ้างอิงกลาง รุ่น ${reference.version}`;
   else if (new Set(outcomes.map((o) => `${o.kind} ${o.courseCode} ${o.code}`)).size < outcomes.length) errors.outcomes = 'เลือก PLO/CLO ซ้ำกัน';
 
   if (Object.keys(errors).length) return { errors };

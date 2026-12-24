@@ -2,10 +2,12 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import type { Db } from './db.js';
 import { errorHandler } from './http-error.js';
+import { partnerErrors } from './partner-error.js';
 import type { AccountSource } from './modules/access/account-source.js';
 import { AuthService } from './modules/access/auth.service.js';
 import { authRouter } from './modules/access/auth.controller.js';
-import { requireAuth } from './modules/access/auth.middleware.js';
+import { ApiKeys } from './modules/access/api-key.js';
+import { apiKeyOrSession, requireAuth } from './modules/access/auth.middleware.js';
 import { RecorderRepository } from './modules/access/recorder.repository.js';
 import { RecorderService } from './modules/access/recorder.service.js';
 import { recorderRouter } from './modules/access/recorder.controller.js';
@@ -27,14 +29,27 @@ import { reflectionRouter } from './modules/reflection/reflection.controller.js'
 import { SummaryRepository } from './modules/summary/summary.repository.js';
 import { SummaryService } from './modules/summary/summary.service.js';
 import { summaryRouter } from './modules/summary/summary.controller.js';
+import { ReferenceRepository } from './modules/reference/reference.repository.js';
+import { ReferenceService } from './modules/reference/reference.service.js';
 import { referenceRouter } from './modules/reference/reference.controller.js';
+import { ImportRepository } from './modules/import/import.repository.js';
+import { ImportService } from './modules/import/import.service.js';
+import { importRouter } from './modules/import/import.controller.js';
+import { ReportRepository } from './modules/report/report.repository.js';
+import { ReportService } from './modules/report/report.service.js';
+import { P1P2Client, type P1P2Config } from './modules/report/p1p2.client.js';
+import { EvidencePackService } from './modules/report/evidence-pack.service.js';
+import { exportRouter } from './modules/report/export.controller.js';
+import { activityReportRouter, reportRouter } from './modules/report/report.controller.js';
 
-type AppConfig = { db: Db; accountSource: AccountSource; jwtSecret: string; webOrigin: string; filesDir: string; evidenceMaxBytes: number; eticket?: boolean };
+type AppConfig = {
+  db: Db; accountSource: AccountSource; jwtSecret: string; webOrigin: string; filesDir: string; evidenceMaxBytes: number; eticket?: boolean;
+  p1p2?: P1P2Config; // not set: an evidence pack is a file to download
+};
 
-export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, evidenceMaxBytes, eticket = false }: AppConfig) {
+export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, evidenceMaxBytes, eticket = false, p1p2 }: AppConfig) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
   // P5-N08: reject state-changing requests that a browser sent from another site.
@@ -47,18 +62,27 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, e
   });
 
   const auth = new AuthService(accountSource, jwtSecret);
+  const partnerOrUser = apiKeyOrSession(new ApiKeys(db), auth);
+  app.use('/api/v1/import-batches', partnerOrUser, importRouter(new ImportService(new ImportRepository(db))), partnerErrors); // has its own body limit
+  app.use(express.json({ limit: '100kb' }));
   app.use('/api/v1/auth', authRouter(auth));
-  app.use('/api/v1/reference', requireAuth(auth), referenceRouter());
+  const reference = new ReferenceService(new ReferenceRepository(db));
+  app.use('/api/v1/reference', requireAuth(auth), referenceRouter(reference));
   const activityRepo = new ActivityRepository(db);
-  const activities = new ActivityService(activityRepo);
+  const activities = new ActivityService(activityRepo, reference);
   const recorderRepo = new RecorderRepository(db);
   const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, recorderRepo, jwtSecret);
   const evidence = new EvidenceService(new EvidenceRepository(db), activityRepo, filesDir);
   const reflection = new ReflectionService(new ReflectionRepository(db), activities, attendance);
   const summary = new SummaryService(new SummaryRepository(db), activities, attendance, reflection);
+  const reportRepo = new ReportRepository(db);
+  const reports = new ReportService(reportRepo, activities, summary, evidence, reference);
+  const packs = new EvidencePackService(reportRepo, reports, reference, evidence.privateDir, p1p2 ? new P1P2Client(p1p2) : null);
   app.use('/api/v1/activities/:id', requireAuth(auth), registrationRouter(new RegistrationService(new RegistrationRepository(db))),
     attendanceRouter(attendance, eticket), activityEvidenceRouter(evidence, evidenceMaxBytes), recorderRouter(new RecorderService(recorderRepo, activities)),
-    reflectionRouter(reflection), summaryRouter(summary));
+    reflectionRouter(reflection), summaryRouter(summary), activityReportRouter(reports));
+  app.use('/api/v1/reports', requireAuth(auth), reportRouter(reports, packs));
+  app.use('/api/v1/exports', partnerOrUser, exportRouter(packs), partnerErrors);
   app.use('/api/v1/evidence', requireAuth(auth), evidenceRouter(evidence));
   app.use('/api/v1/activities', requireAuth(auth), activityRouter(activities));
   app.use('/api/v1/me', requireAuth(auth), myHoursRouter(attendance));

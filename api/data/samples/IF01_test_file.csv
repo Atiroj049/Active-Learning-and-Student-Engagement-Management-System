@@ -1,0 +1,13 @@
+﻿source_record_id,source_record_version,kind,code,version,label,parent_code,valid_from,valid_to
+TEST-PROG-SE,1,programme,TEST-SE,1,หลักสูตรวิศวกรรมซอฟต์แวร์ (ข้อมูลทดสอบ),,,
+TEST-TERM-2569-1,1,term,1,,ภาคการศึกษา 1/2569,AY2569,2026-06-01,2026-10-31
+TEST-TERM-2569-2,1,term,2,,ภาคการศึกษา 2/2569,AY2569,2026-11-01,2027-03-31
+TEST-COURSE-ENGSE203,1,course,ENGSE203,1,การเขียนโปรแกรมเว็บ,,,
+TEST-PLO-1,1,PLO,PLO1,TEST-2569.3,ประยุกต์ความรู้คณิตศาสตร์และวิทยาการคอมพิวเตอร์ (ข้อมูลทดสอบ),,,
+TEST-PLO-2,1,PLO,PLO2,TEST-2569.3,ออกแบบและพัฒนาซอฟต์แวร์ตามความต้องการ (ข้อมูลทดสอบ),,,
+TEST-PLO-3,1,PLO,PLO3,TEST-2569.3,บริหารโครงการซอฟต์แวร์ (ข้อมูลทดสอบ),,,
+TEST-PLO-4,1,PLO,PLO4,TEST-2569.3,ทำงานเป็นทีมและสื่อสารอย่างมีประสิทธิภาพ (ข้อมูลทดสอบ),,,
+TEST-PLO-5,1,PLO,PLO5,TEST-2569.3,เรียนรู้ด้วยตนเองอย่างต่อเนื่อง (ข้อมูลทดสอบ),,,
+TEST-CLO-ENGSE203-1,1,CLO,CLO1,TEST-2569.3,อธิบายสถาปัตยกรรมเว็บ (ข้อมูลทดสอบ),ENGSE203,,
+TEST-CLO-ENGSE203-2,1,CLO,CLO2,TEST-2569.3,พัฒนาหน้าเว็บแบบ Responsive (ข้อมูลทดสอบ),ENGSE203,,
+TEST-CLO-ENGSE203-3,1,CLO,CLO3,TEST-2569.3,พัฒนาเว็บแอปที่เชื่อมฐานข้อมูล (ข้อมูลทดสอบ),ENGSE203,,

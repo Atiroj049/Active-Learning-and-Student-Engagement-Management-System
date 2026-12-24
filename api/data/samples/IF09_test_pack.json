@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "interface_id": "IF09",
+  "source_system": "P1P2",
+  "target_system": "P5",
+  "batch_id": "TEST-IF09-001",
+  "exported_at": "2026-12-24T09:00:00+07:00",
+  "period": {
+    "academic_year_id": "AY2569",
+    "term_id": "2"
+  },
+  "records": [
+    {
+      "source_record_id": "TEST-CI-001",
+      "source_record_version": 1,
+      "data": {
+        "ci_id": "TEST-CI-001",
+        "source_issue_id": "TEST-ISSUE-7",
+        "status": "open"
+      }
+    }
+  ],
+  "attachments": []
+}

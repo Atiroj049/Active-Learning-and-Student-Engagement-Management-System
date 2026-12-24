@@ -103,6 +103,18 @@ export class AttendanceRepository {
       FROM (SELECT count(*)::int AS n FROM registrations WHERE activity_id = $1) r LEFT JOIN attendance t ON t.activity_id = $1 GROUP BY r.n`, [activityId])).rows[0];
   }
 
+  // P5-CFR03.02: every registered student with one entry per activity day, null while it is not recorded
+  async roster(activityId: number): Promise<{ days: string[]; rows: { studentRef: string; displayName: string; days: ({ attended: boolean; hours: number } | null)[] }[] }> {
+    const days = (await this.db.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day FROM activity_days WHERE activity_id = $1 ORDER BY day`, [activityId])).rows.map((r) => r.day);
+    const { rows } = await this.db.query(`
+      SELECT r.student_ref AS "studentRef", acc.display_name AS "displayName",
+             json_agg(CASE WHEN t.day IS NOT NULL THEN json_build_object('attended', t.attended, 'hours', t.hours) END ORDER BY d.day) AS days
+      FROM registrations r JOIN accounts acc ON acc.ref = r.student_ref JOIN activity_days d ON d.activity_id = r.activity_id
+      LEFT JOIN attendance t ON t.activity_id = r.activity_id AND t.student_ref = r.student_ref AND t.day = d.day
+      WHERE r.activity_id = $1 GROUP BY r.student_ref, acc.display_name ORDER BY r.student_ref`, [activityId]);
+    return { days, rows };
+  }
+
   // FR03.04–FR03.06: one row per registered activity day; only verified rows count toward the total.
   async myHours(studentRef: string) {
     const rows = (await this.db.query(`

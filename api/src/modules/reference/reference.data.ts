@@ -26,3 +26,10 @@ export const COURSES = [
     ],
   },
 ];
+
+// Terms as shown on the approved wireframe (07); the real dates come with IF01
+export const TERMS = [
+  { academicYear: 'AY2569', term: '1', startsOn: '2026-06-01', endsOn: '2026-10-31' },
+  { academicYear: 'AY2569', term: '2', startsOn: '2026-11-01', endsOn: '2027-03-31' },
+  { academicYear: 'AY2569', term: '3', startsOn: '2027-04-01', endsOn: '2027-05-31' },
+];

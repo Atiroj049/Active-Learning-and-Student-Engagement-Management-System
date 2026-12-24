@@ -20,6 +20,13 @@ export class SummaryService {
     };
   }
 
+  // P5-CFR03.02: the names and hours of each registered student
+  async roster(by: Account, activityId: number) {
+    await this.activities.mustOwn(by.ref, activityId);
+    const { countsHours } = await this.activities.get(activityId, by);
+    return { activityId, countsHours: countsHours as boolean, ...(await this.attendance.roster(activityId)) };
+  }
+
   // P5-FR05.04
   async setOutcome(by: string, activityId: number, body: unknown) {
     await this.activities.mustOwn(by, activityId);
