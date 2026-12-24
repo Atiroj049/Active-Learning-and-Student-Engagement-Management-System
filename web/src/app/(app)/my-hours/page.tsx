@@ -3,15 +3,27 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageTitle } from "@/components/app-shell";
+import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { api, formatDate, type MyHours } from "@/lib/api";
+import { ReflectionStatus } from "@/components/reflection-status";
+import { api, formatDate, formatDateTime, type MyHours, type ReflectionForm } from "@/lib/api";
 
-// Wireframe 03 (hours part). shortcut: the Reflection table and the semester filter come with the reflection/summary slices
+// Wireframe 03. shortcut: no semester filter yet, add it with IF01 (P5-FR05.03)
+type MyReflection = { id: number; name: string; form: ReflectionForm };
+
 export default function MyHoursPage() {
   const [data, setData] = useState<MyHours | null>(null);
+  const [reflections, setReflections] = useState<MyReflection[] | null>(null);
   useEffect(() => {
-    api<MyHours>("/me/hours").then((r) => r.ok && setData(r.data));
+    api<MyHours>("/me/hours").then(async (r) => {
+      if (!r.ok) return;
+      setData(r.data);
+      // shortcut: one request per attended activity, add a list endpoint when students have dozens
+      const attended = new Map(r.data.rows.filter((x) => x.attended).map((x) => [x.activityId, x.activityName]));
+      const forms = await Promise.all([...attended].map(async ([id, name]) => ({ id, name, r: await api<ReflectionForm>(`/activities/${id}/reflection`) })));
+      setReflections(forms.filter((f) => f.r.ok).map((f) => ({ id: f.id, name: f.name, form: f.r.data })));
+    });
   }, []);
   if (!data) return <p className="text-muted-foreground">กำลังโหลด…</p>;
 
@@ -53,6 +65,37 @@ export default function MyHoursPage() {
           </table>
         )}
         <p className="mt-2 text-xs text-muted-foreground">“—” หมายถึงยังไม่มีข้อมูลหรือรอตรวจสอบ ระบบไม่แสดงเป็น 0</p>
+      </Card>
+      <Card className="mt-4 p-4">
+        <h2 className="mb-2 text-lg font-semibold">Reflection (1 ชุดต่อกิจกรรม)</h2>
+        {reflections === null ? <p className="text-muted-foreground">กำลังโหลด…</p> : reflections.length === 0 ? (
+          <p className="py-6 text-center text-muted-foreground">ยังไม่มี Reflection ให้ตอบ จะแสดงเมื่อคุณถูกบันทึกว่าเข้าร่วมและผู้จัดกำหนดคำถามแล้ว</p>
+        ) : (
+          <table className="responsive-table w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr className="border-b"><th className="py-2 font-medium">กิจกรรม</th><th className="font-medium">ช่วงเปิดรับ</th><th className="font-medium">สถานะ</th><th><span className="sr-only">การทำงาน</span></th></tr>
+            </thead>
+            <tbody>
+              {reflections.map(({ id, name, form }) => {
+                const sent = form.myAnswer?.status === "submitted";
+                return (
+                  <tr key={id} className="border-b last:border-0">
+                    <td className="py-2">{name}</td>
+                    <td data-label="ช่วงเปิดรับ">{formatDateTime(form.opensAt)} – {formatDateTime(form.closesAt)}</td>
+                    <td data-label="สถานะ"><ReflectionStatus status={form.myAnswer?.status} /></td>
+                    <td className="py-2 text-right">
+                      {form.open || sent ? (
+                        <Link href={`/my-hours/${id}/reflection`} className={buttonVariants({ size: "sm", variant: sent ? "outline" : "default" })}>
+                          {!sent ? "ตอบ Reflection" : form.open ? "ดูหรือแก้คำตอบ" : "ดูคำตอบ"}<span className="sr-only"> {name}</span>
+                        </Link>
+                      ) : <span className="text-muted-foreground">{new Date(form.opensAt) > new Date() ? "ยังไม่เปิดรับ" : "ปิดรับแล้ว"}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </Card>
     </>
   );

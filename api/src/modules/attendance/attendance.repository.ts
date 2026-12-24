@@ -87,6 +87,22 @@ export class AttendanceRepository {
     return (await this.db.query('SELECT 1 FROM attendance WHERE activity_id = $1 AND student_ref = $2 AND day = $3', key)).rowCount ? 'not_scan' : 'none';
   }
 
+  // P5-FR04.03: students recorded as attending on at least one day
+  async attendees(activityId: number, studentRef?: string): Promise<{ studentRef: string; displayName: string }[]> {
+    return (await this.db.query(`
+      SELECT ref AS "studentRef", display_name AS "displayName" FROM accounts
+      WHERE ref IN (SELECT student_ref FROM attendance WHERE activity_id = $1 AND attended) AND ($2::text IS NULL OR ref = $2) ORDER BY ref`,
+      [activityId, studentRef ?? null])).rows;
+  }
+
+  // P5-FR05.01, P5-FR05.05: attendedCount and totalHours are null while nothing is recorded
+  async totals(activityId: number) {
+    return (await this.db.query(`
+      SELECT r.n AS "registeredCount", CASE WHEN count(t.day) > 0 THEN count(DISTINCT t.student_ref) FILTER (WHERE t.attended) END::int AS "attendedCount",
+             (r.n * (SELECT count(*) FROM activity_days WHERE activity_id = $1) - count(t.day))::int AS "pendingCount", sum(t.hours)::int AS "totalHours"
+      FROM (SELECT count(*)::int AS n FROM registrations WHERE activity_id = $1) r LEFT JOIN attendance t ON t.activity_id = $1 GROUP BY r.n`, [activityId])).rows[0];
+  }
+
   // FR03.04–FR03.06: one row per registered activity day; only verified rows count toward the total.
   async myHours(studentRef: string) {
     const rows = (await this.db.query(`

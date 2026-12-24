@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { selectClass } from "@/lib/utils";
+import { selectClass, textareaClass } from "@/lib/utils";
 import { api, type Activity, type ActivityDay, type Reference } from "@/lib/api";
 
 type Form = {
@@ -42,8 +42,6 @@ const labelOf = (key: string) => {
   const m = key.match(/^days\.(\d+)\.(\w+)$/);
   return m ? `วันที่ ${Number(m[1]) + 1} · ${DAY_FIELDS[m[2]] ?? m[2]}` : LABELS[key] ?? key;
 };
-
-const textareaClass = "min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive";
 
 const Req = () => <span className="text-destructive" aria-hidden> *</span>;
 

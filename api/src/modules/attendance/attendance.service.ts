@@ -87,6 +87,14 @@ export class AttendanceService {
     return this.repo.myHours(studentRef);
   }
 
+  attendees(activityId: number, studentRef?: string) {
+    return this.repo.attendees(activityId, studentRef);
+  }
+
+  totals(activityId: number) {
+    return this.repo.totals(activityId);
+  }
+
   // P5-FR03.01, FR03.09: the organizer, or an account the organizer granted, and never for the caller's own row
   private async mustRecord(by: string, activityId: number, studentRef?: string) {
     const owner = isId(activityId) ? await this.activities.organizerOf(activityId) : null;

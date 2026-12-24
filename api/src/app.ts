@@ -21,6 +21,12 @@ import { attendanceRouter, myHoursRouter } from './modules/attendance/attendance
 import { EvidenceRepository } from './modules/evidence/evidence.repository.js';
 import { EvidenceService } from './modules/evidence/evidence.service.js';
 import { activityEvidenceRouter, evidenceRouter } from './modules/evidence/evidence.controller.js';
+import { ReflectionRepository } from './modules/reflection/reflection.repository.js';
+import { ReflectionService } from './modules/reflection/reflection.service.js';
+import { reflectionRouter } from './modules/reflection/reflection.controller.js';
+import { SummaryRepository } from './modules/summary/summary.repository.js';
+import { SummaryService } from './modules/summary/summary.service.js';
+import { summaryRouter } from './modules/summary/summary.controller.js';
 import { referenceRouter } from './modules/reference/reference.controller.js';
 
 type AppConfig = { db: Db; accountSource: AccountSource; jwtSecret: string; webOrigin: string; filesDir: string; evidenceMaxBytes: number; eticket?: boolean };
@@ -48,8 +54,11 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, e
   const recorderRepo = new RecorderRepository(db);
   const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, recorderRepo, jwtSecret);
   const evidence = new EvidenceService(new EvidenceRepository(db), activityRepo, filesDir);
+  const reflection = new ReflectionService(new ReflectionRepository(db), activities, attendance);
+  const summary = new SummaryService(new SummaryRepository(db), activities, attendance, reflection);
   app.use('/api/v1/activities/:id', requireAuth(auth), registrationRouter(new RegistrationService(new RegistrationRepository(db))),
-    attendanceRouter(attendance, eticket), activityEvidenceRouter(evidence, evidenceMaxBytes), recorderRouter(new RecorderService(recorderRepo, activities)));
+    attendanceRouter(attendance, eticket), activityEvidenceRouter(evidence, evidenceMaxBytes), recorderRouter(new RecorderService(recorderRepo, activities)),
+    reflectionRouter(reflection), summaryRouter(summary));
   app.use('/api/v1/evidence', requireAuth(auth), evidenceRouter(evidence));
   app.use('/api/v1/activities', requireAuth(auth), activityRouter(activities));
   app.use('/api/v1/me', requireAuth(auth), myHoursRouter(attendance));

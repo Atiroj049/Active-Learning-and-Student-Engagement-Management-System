@@ -86,6 +86,12 @@ export class ActivityRepository {
       await c.query('DELETE FROM activity_days WHERE activity_id = $1 AND NOT (day = ANY($2::date[]))', [id, a.days.map((d) => d.day)]);
       await c.query('DELETE FROM activity_outcomes WHERE activity_id = $1', [id]);
       await this.writeChildren(c, id, a);
+      // P5-FR04.02 must stay true after the days move; the answer window locks the same activity row
+      const early = await c.query(`SELECT 1 FROM reflection_windows w WHERE w.activity_id = $1
+        AND w.opens_at < (SELECT max(day + ends_at) FROM activity_days WHERE activity_id = $1) AT TIME ZONE 'Asia/Bangkok'`, [id]);
+      if (early.rowCount) {
+        throw new HttpError(400, 'บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข', { days: 'กิจกรรมจะจบหลังเวลาเปิดรับ Reflection กรุณาเลื่อนช่วงเปิดรับ Reflection ก่อน' });
+      }
     });
   }
 

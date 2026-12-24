@@ -40,6 +40,19 @@ export type EvidenceFile = {
   id: number; activityId: number; name: string; mimeType: string; size: number; version: number;
   sha256: string; note: string | null; uploadedBy: string; uploadedAt: string;
 };
+export type ReflectionAnswer = {
+  studentRef: string; displayName: string; status: "submitted" | "not_submitted";
+  questionSetVersion: number | null; answers: string[] | null; updatedAt: string | null;
+};
+// myAnswer: only for students; null = not recorded as attending, so not allowed to answer
+export type ReflectionForm = { questionSetVersion: number; questions: string[]; opensAt: string; closesAt: string; open: boolean; myAnswer?: ReflectionAnswer | null };
+export type ActivityOutcome = { result: string; improvement: string; reflectionSummary: string | null };
+// null = not known yet, shown as "ยังไม่มีข้อมูล" and never as 0 (P5-FR05.05)
+export type ActivityTotals = {
+  activityId: number; countsHours: boolean; registeredCount: number; attendedCount: number | null; reflectionCount: number | null;
+  pendingCount: number; totalVerifiedHours: number | null; outcome: ActivityOutcome | null;
+};
+export type ApiError = { message?: string; errors?: Record<string, string> };
 export type RecorderGrant = { accountRef: string; displayName: string; grantedBy: string; grantedAt: string };
 export const isFull = (a: { capacity: number | null; registeredCount: number }) => a.capacity !== null && a.registeredCount >= a.capacity;
 export type Reference = {

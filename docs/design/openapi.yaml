@@ -840,7 +840,7 @@ paths:
       description: นักศึกษาได้คำตอบและสถานะของตนเองเท่านั้น (P5-FR04.06, DR-02)
       x-requirements: [P5-FR04.01, P5-FR04.02, P5-FR04.06]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -857,7 +857,7 @@ paths:
       description: แก้ข้อความคำถามแล้วได้รุ่นใหม่ของชุดคำถาม เมื่อมีคำตอบแล้วแก้ข้อความคำถามไม่ได้ (P5-FR04.01) แต่ยังปรับช่วงเปิดรับได้
       x-requirements: [P5-FR04.01, P5-FR04.02, BRL-08]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
         required: true
@@ -889,7 +889,7 @@ paths:
       description: 1 คำตอบต่อ (activity_id, student_ref) แก้ซ้ำไม่เพิ่มจำนวนผู้ตอบ (P5-FR04.04) · ผู้มีสิทธิ์ตอบคือนักศึกษาที่ถูกบันทึกว่าเข้าร่วมอย่างน้อย 1 วัน รวมผู้ที่มาบางช่วง (P5-FR04.03)
       x-requirements: [P5-FR04.03, P5-FR04.04, P5-FR04.05, P5-FR04.06]
       x-roles: [นักศึกษา (ที่ถูกบันทึกว่าเข้าร่วม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
         required: true
@@ -925,7 +925,7 @@ paths:
       summary: สถานะและคำตอบ Reflection ของผู้มีสิทธิ์ตอบทุกคน
       x-requirements: [P5-FR04.06, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -949,7 +949,7 @@ paths:
         ยอดที่ยังไม่มีข้อมูลเป็น `null` พร้อม `pendingCount` ไม่ใช้ 0 แทน (P5-FR05.05)
       x-requirements: [P5-FR05.01, P5-FR05.04, P5-FR05.05, P5-FR03.10, P5-N03]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -968,7 +968,7 @@ paths:
       summary: บันทึกข้อความสรุป Reflection ผลตามเป้าหมาย และข้อเสนอปรับปรุง
       x-requirements: [P5-FR05.04]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
         required: true
