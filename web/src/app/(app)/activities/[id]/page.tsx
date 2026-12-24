@@ -15,10 +15,10 @@ import { api, formatDayLong, isFull, type Activity, type Reference, type Ticket 
 
 // FR02.03–FR02.05, FR02.07: the API names the reason; each gets its own message (wireframe 02)
 const REFUSED: Record<string, [string, string]> = {
-  duplicate: ["คุณลงทะเบียนกิจกรรมนี้แล้ว", "ระบบไม่เพิ่มรายการซ้ำ"],
-  closed: ["กิจกรรมปิดรับลงทะเบียนแล้ว", "ไม่สามารถลงทะเบียนเพิ่มได้"],
-  full: ["กิจกรรมรับครบแล้ว", "จำนวนผู้ลงทะเบียนครบตามที่ผู้จัดกำหนดแล้ว"],
-  student_not_found: ["ไม่พบข้อมูลนักศึกษา", "ตรวจสอบรหัสนักศึกษาไม่ได้ กรุณาติดต่อผู้จัดกิจกรรม"],
+  REGISTRATION_DUPLICATE: ["คุณลงทะเบียนกิจกรรมนี้แล้ว", "ระบบไม่เพิ่มรายการซ้ำ"],
+  REGISTRATION_CLOSED: ["กิจกรรมปิดรับลงทะเบียนแล้ว", "ไม่สามารถลงทะเบียนเพิ่มได้"],
+  REGISTRATION_FULL: ["กิจกรรมรับครบแล้ว", "จำนวนผู้ลงทะเบียนครบตามที่ผู้จัดกำหนดแล้ว"],
+  STUDENT_NOT_FOUND: ["ไม่พบข้อมูลนักศึกษา", "ตรวจสอบรหัสนักศึกษาไม่ได้ กรุณาติดต่อผู้จัดกิจกรรม"],
 };
 
 export default function ActivityDetailPage() {

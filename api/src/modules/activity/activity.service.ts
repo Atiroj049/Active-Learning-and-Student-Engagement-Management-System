@@ -25,7 +25,7 @@ export class ActivityService {
     await this.mustOwn(organizerRef, id);
     const value = this.valid(body);
     await this.repo.update(id, value).catch((err) => {
-      if (err.code === '23503') throw new HttpError(409, 'ลบวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้');
+      if (err.code === '23503') throw new HttpError(409, 'ลบวันกิจกรรมที่บันทึกการเข้าร่วมแล้วไม่ได้', undefined, 'DAY_HAS_ATTENDANCE');
       throw err;
     });
   }

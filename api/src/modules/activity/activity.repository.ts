@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { inTransaction, type Db } from '../../db.js';
+import { HttpError } from '../../http-error.js';
 import type { ActivityInput } from './activity.validation.js';
 
 const SELECT_ACTIVITY = `
@@ -71,6 +72,11 @@ export class ActivityRepository {
         WHERE id = $1`,
         [id, a.name, a.goal, a.activityType, a.location, a.needsApproval, a.approvalRef,
           a.unitActivityCode, a.countsHours, a.hoursCriteriaSource, a.capacity]);
+      // Counted after the UPDATE above has locked the activity row, so no registration can slip in between (ADR-01)
+      const { count } = (await c.query('SELECT count(*)::int AS count FROM registrations WHERE activity_id = $1', [id])).rows[0];
+      if (a.capacity !== null && a.capacity < count) {
+        throw new HttpError(400, 'บันทึกไม่สำเร็จ: มี 1 ช่องต้องแก้ไข', { capacity: `มีผู้ลงทะเบียนแล้ว ${count} คน จำนวนรับต้องไม่น้อยกว่านี้` });
+      }
       // Days are upserted so attendance keeps pointing at them; dropping a day that has attendance fails (23503).
       await c.query('DELETE FROM activity_days WHERE activity_id = $1 AND NOT (day = ANY($2::date[]))', [id, a.days.map((d) => d.day)]);
       await c.query('DELETE FROM activity_outcomes WHERE activity_id = $1', [id]);
