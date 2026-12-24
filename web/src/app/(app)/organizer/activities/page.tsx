@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageTitle } from "@/components/app-shell";
-import { ActivitySearch } from "@/components/activity-search";
+import { useActivitySearch } from "@/components/activity-search";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,16 +16,15 @@ export default function MyActivitiesPage() {
   const [ref, setRef] = useState<Reference | null>(null);
   const [error, setError] = useState("");
 
-  const [searched, setSearched] = useState(false);
-  const load = useCallback((search: string) => api<ActivitySummary[] & ApiError>(`/activities?mine=1&${search}`).then((r) => {
+  const { found, searching, searchError, searchBox } = useActivitySearch(items);
+  const load = useCallback(() => api<ActivitySummary[] & ApiError>("/activities?mine=1").then((r) => {
     if (!r.ok) return r.data?.message ?? "โหลดรายการกิจกรรมไม่สำเร็จ กรุณาลองใหม่";
     setItems(r.data);
-    setSearched(!!search);
     return "";
   }).catch(() => "เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่"), []);
 
   useEffect(() => {
-    load("").then(setError);
+    load().then(setError);
     api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
   }, [load]);
 
@@ -44,14 +43,14 @@ export default function MyActivitiesPage() {
       <PageTitle title="กิจกรรมของฉัน" sub="เฉพาะกิจกรรมที่คุณรับผิดชอบ">
         <Link href="/organizer/activities/new" className={buttonVariants()}>+ สร้างกิจกรรม</Link>
       </PageTitle>
-      <ActivitySearch onSearch={load} />
-      {error && <Alert tone="no" title={error} className="mb-3" />}
+      <Card className="mb-4 p-4">{searchBox}</Card>
+      {(error || searchError) && <Alert tone="no" title={error || searchError} className="mb-3" />}
       {items === null ? !error && <p className="text-muted-foreground">กำลังโหลด…</p>
-        : items.length === 0 ? (
-          <Card className="p-8 text-center text-muted-foreground">{searched ? "ไม่พบกิจกรรมที่ตรงกับคำค้น" : "ยังไม่มีกิจกรรม กด “+ สร้างกิจกรรม” เพื่อเริ่ม"}</Card>
+        : found.length === 0 ? (
+          <Card className="p-8 text-center text-muted-foreground">{searching ? "กำลังค้นหา…" : items.length ? "ไม่พบกิจกรรมที่ตรงกับคำค้น" : "ยังไม่มีกิจกรรม กด “+ สร้างกิจกรรม” เพื่อเริ่ม"}</Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {items.map((a) => (
+            {found.map((a) => (
               <Card key={a.id} className="flex flex-col gap-2 p-5">
                 <ActivityCardHead a={a} typeName={typeLabel(ref, a.activityType)} />
                 <dl className="grid grid-cols-3 gap-2 border-t pt-3 text-sm">

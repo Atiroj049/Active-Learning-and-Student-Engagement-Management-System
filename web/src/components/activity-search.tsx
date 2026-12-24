@@ -1,61 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { selectClass } from "@/lib/utils";
+import { api, type ActivitySummary } from "@/lib/api";
+import { typedDate } from "@/lib/search-date";
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat("th-TH", { month: "long", timeZone: "UTC" }).format(Date.UTC(2026, i, 1)));
-const EMPTY = { q: "", day: "", month: "", year: "" };
+const has = (a: ActivitySummary, text: string) => `${a.name} ${a.location}`.toLowerCase().includes(text.toLowerCase());
 
-// P5-FR01.08: any mix of name, day, month and year. The year is typed as พ.ศ.; the API takes ค.ศ.
-// onSearch gets the query string and returns an error message, or "" when the list was loaded.
-export function ActivitySearch({ onSearch, children }: { onSearch: (query: string) => Promise<string>; children?: React.ReactNode }) {
-  const [form, setForm] = useState(EMPTY);
-  const [error, setError] = useState("");
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+// P5-FR01.08: one box for name, place and date. Text is filtered here; the API finds the date, because the list has only the first and last day.
+export function useActivitySearch(items: ActivitySummary[] | null) {
+  const [q, setQ] = useState("");
+  const [byDate, setByDate] = useState<{ query: string; ids: number[]; failed?: boolean }>({ query: "", ids: [] });
+  const typed = typedDate(q);
+  const query = typed ? String(new URLSearchParams(Object.entries(typed.date).map(([k, v]) => [k, String(v)]))) : "";
 
-  async function search(f: typeof form) {
-    if (f.year && !(Number(f.year) >= 2543 && Number(f.year) <= 2643)) return setError("ปีต้องเป็น พ.ศ. 2543–2643");
-    const values = { ...f, q: f.q.trim(), year: f.year && String(Number(f.year) - 543) };
-    setError(await onSearch(String(new URLSearchParams(Object.entries(values).filter(([, v]) => v)))));
-  }
+  useEffect(() => {
+    if (!query) return;
+    let current = true;
+    const wait = setTimeout(() => api<ActivitySummary[]>(`/activities?${query}`)
+      .then((r) => (r.ok ? { query, ids: r.data.map((a) => a.id) } : { query, ids: [], failed: true }), () => ({ query, ids: [], failed: true }))
+      .then((found) => { if (current) setByDate(found); }), 300);
+    return () => { current = false; clearTimeout(wait); };
+  }, [query]);
 
-  return (
-    <Card className="mb-4 p-4">
-      <form role="search" onSubmit={(e) => { e.preventDefault(); search(form); }} className="grid grid-cols-2 items-end gap-3 md:grid-cols-[2fr_6rem_9rem_7rem_auto]">
-        <div className="col-span-2 flex flex-col gap-1.5 md:col-span-1">
-          <Label htmlFor="q">ชื่อกิจกรรม</Label>
-          <Input id="q" type="search" maxLength={100} value={form.q} onChange={set("q")} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="s-day">วันที่</Label>
-          <select id="s-day" className={selectClass} value={form.day} onChange={set("day")}>
-            <option value="">ทุกวัน</option>
-            {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="s-month">เดือน</Label>
-          <select id="s-month" className={selectClass} value={form.month} onChange={set("month")}>
-            <option value="">ทุกเดือน</option>
-            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="s-year">ปี (พ.ศ.)</Label>
-          <Input id="s-year" inputMode="numeric" placeholder="เช่น 2570" maxLength={4} value={form.year} onChange={set("year")} />
-        </div>
-        <div className="flex gap-2">
-          <Button type="submit">ค้นหา</Button>
-          <Button type="button" variant="outline" onClick={() => { setForm(EMPTY); search(EMPTY); }}>ล้าง</Button>
-        </div>
-      </form>
-      {error && <Alert tone="no" title={error} className="mt-3" />}
-      {children}
-    </Card>
-  );
+  const ready = byDate.query === query;
+  return {
+    found: (items ?? []).filter((a) => has(a, q.trim()) || (!!typed && ready && byDate.ids.includes(a.id) && has(a, typed.words))),
+    searching: !!query && !ready,
+    searchError: query && ready && byDate.failed ? "ค้นหาตามวันที่ไม่สำเร็จ กรุณาลองใหม่" : "",
+    searchBox: (
+      <div role="search" className="flex flex-col gap-1.5">
+        <Label htmlFor="q">ค้นหากิจกรรม</Label>
+        <Input id="q" type="search" maxLength={100} placeholder="ชื่อ สถานที่ หรือวันที่ เช่น 15/1/2570" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+    ),
+  };
 }
