@@ -4,30 +4,38 @@ import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { api, ROLE_LABEL, type Account, type Role } from "@/lib/api";
+import { api, ROLE_LABEL, type Account, type ActivitySummary, type Role } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
 
+const RECORD = { href: "/organizer/attendance", label: "บันทึกการเข้าร่วม" };
 const MENU: Record<Role, { href: string; label: string }[]> = {
   student: [{ href: "/activities", label: "รายการกิจกรรม" }, { href: "/my-hours", label: "ประวัติชั่วโมงของฉัน" }],
   organizer: [
     { href: "/organizer/activities", label: "กิจกรรมของฉัน" },
-    { href: "/organizer/attendance", label: "บันทึกการเข้าร่วม" },
+    RECORD,
     { href: "/activities", label: "รายการกิจกรรม" },
   ],
-  recorder: [{ href: "/activities", label: "รายการกิจกรรม" }],
+  recorder: [RECORD, { href: "/activities", label: "รายการกิจกรรม" }],
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [account, setAccount] = useState<Account | null>(null);
+  const [delegated, setDelegated] = useState(false);
 
   useEffect(() => {
     api<Account>("/auth/me").then((r) => r.ok && setAccount(r.data)).catch(() => router.replace("/login"));
   }, [router]);
+
+  // A student gets the recording menu only while some organizer has granted it (P5-FR03.09)
+  const isStudent = account?.role === "student";
+  useEffect(() => {
+    if (isStudent) api<ActivitySummary[]>("/activities?recording=1").then((r) => setDelegated(r.ok && r.data.length > 0)).catch(() => {});
+  }, [isStudent]);
 
   async function logout() {
     await api("/auth/logout", { method: "POST" });
@@ -50,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <nav aria-label="เมนูหลัก" className="mx-auto flex max-w-[1120px] gap-6 px-4">
-          {MENU[account.role].map((m) => {
+          {[...MENU[account.role], ...(delegated ? [RECORD] : [])].map((m) => {
             const active = pathname.startsWith(m.href);
             return (
               <Link key={m.href} href={m.href} aria-current={active ? "page" : undefined}

@@ -20,6 +20,8 @@ export async function testDb(): Promise<Db> {
     { ref: '6512345679', displayName: 'สมหญิง ขยัน', role: 'student', passwordHash },
     { ref: 'T001', displayName: 'อ.ผู้จัด หนึ่ง', role: 'organizer', passwordHash },
     { ref: 'T002', displayName: 'อ.ผู้จัด สอง', role: 'organizer', passwordHash },
+    { ref: 'R001', displayName: 'ผู้บันทึก หนึ่ง', role: 'recorder', passwordHash },
+    { ref: 'R002', displayName: 'ผู้บันทึก สอง', role: 'recorder', passwordHash },
   ]);
   return db;
 }

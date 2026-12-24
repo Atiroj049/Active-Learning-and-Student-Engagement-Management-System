@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PageTitle } from "@/components/app-shell";
+import { PageTitle, useAccount } from "@/components/app-shell";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -34,12 +34,14 @@ function check(d: Draft, sheet: AttendanceSheet) {
 }
 
 export default function AttendancePage() {
+  const account = useAccount();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [mine, setMine] = useState<ActivitySummary[] | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [sheet, setSheet] = useState<AttendanceSheet | null>(null);
+  const [sheetError, setSheetError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [q, setQ] = useState("");
   const [notice, setNotice] = useState<{ tone: "ok" | "no"; title: string } | null>(null);
@@ -49,7 +51,7 @@ export default function AttendancePage() {
   const go = (next: Record<string, string>) => router.replace(`${pathname}?${new URLSearchParams(next)}`);
 
   useEffect(() => {
-    api<ActivitySummary[]>("/activities?mine=1").then((r) => setMine(r.ok ? r.data : []));
+    api<ActivitySummary[]>("/activities?recording=1").then((r) => setMine(r.ok ? r.data : []));
   }, []);
   useEffect(() => {
     // Clear the old activity first so attendance is never saved against the wrong one
@@ -59,8 +61,11 @@ export default function AttendancePage() {
   }, [activityId]);
 
   async function loadSheet() {
-    const r = await api<AttendanceSheet>(`/activities/${activityId}/attendance?day=${day}`);
-    if (!r.ok) return setSheet(null);
+    const r = await api<AttendanceSheet & { message?: string }>(`/activities/${activityId}/attendance?day=${day}`);
+    if (!r.ok) {
+      setSheetError(r.data?.message ?? "โหลดใบบันทึกไม่สำเร็จ กรุณาลองใหม่");
+      return setSheet(null);
+    }
     setSheet(r.data);
     setDrafts(Object.fromEntries(r.data.rows.map((row) => [row.studentRef, draftOf(row)])));
   }
@@ -68,6 +73,7 @@ export default function AttendancePage() {
     // Same for the sheet: hide the old day until the new one loads
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSheet(null);
+    setSheetError("");
     if (activity && day) loadSheet();
   }, [activity, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -95,7 +101,7 @@ export default function AttendancePage() {
   }
 
   const pending = sheet?.rows.filter((r) => r.status === "pending") ?? [];
-  const ready = pending.filter((r) => drafts[r.studentRef] && !Object.keys(check(drafts[r.studentRef], sheet!)).length);
+  const ready = pending.filter((r) => r.studentRef !== account.ref && drafts[r.studentRef] && !Object.keys(check(drafts[r.studentRef], sheet!)).length);
   async function saveAllReady() {
     let n = 0;
     for (const r of ready) if (await save(r)) n++;
@@ -107,11 +113,11 @@ export default function AttendancePage() {
   const dayIndex = activity?.days.findIndex((d) => d.day === day) ?? -1;
 
   if (mine === null) return <p className="text-muted-foreground">กำลังโหลด…</p>;
-  if (mine.length === 0) return <Card className="p-8 text-center text-muted-foreground">ยังไม่มีกิจกรรมที่คุณรับผิดชอบ</Card>;
+  if (mine.length === 0) return <Card className="p-8 text-center text-muted-foreground">ยังไม่มีกิจกรรมที่คุณรับผิดชอบหรือได้รับมอบสิทธิ์ให้บันทึก</Card>;
 
   return (
     <>
-      <PageTitle title="บันทึกการเข้าร่วม" sub="ตรวจหลักฐานและบันทึกชั่วโมงของแต่ละวันในขั้นตอนเดียว · ผู้จัดบันทึกได้เองในกิจกรรมที่ตนรับผิดชอบ" />
+      <PageTitle title="บันทึกการเข้าร่วม" sub="ตรวจหลักฐานและบันทึกชั่วโมงของแต่ละวันในขั้นตอนเดียว · เฉพาะกิจกรรมที่คุณรับผิดชอบหรือได้รับมอบสิทธิ์" />
       <Card className="mb-4 flex flex-wrap items-end gap-4 p-4">
         <div className="flex min-w-64 flex-1 flex-col gap-1.5">
           <Label htmlFor="act">กิจกรรม</Label>
@@ -141,6 +147,7 @@ export default function AttendancePage() {
         </Alert>
       )}
 
+      {sheetError && <Alert tone="no" title={sheetError} />}
       {sheet && (
         <>
           <div className="mb-4 grid gap-4 sm:grid-cols-3">
@@ -169,7 +176,8 @@ export default function AttendancePage() {
                   {shown.map((row) => {
                     const d = drafts[row.studentRef];
                     if (!d) return null;
-                    const open = row.status === "pending" || d.editing;
+                    const own = row.studentRef === account.ref; // a recorder never fills their own row (P5-FR03.09)
+                    const open = !own && (row.status === "pending" || d.editing);
                     const id = (f: string) => `${row.studentRef}-${f}`;
                     const errProps = (f: string) => d.errors[f] ? { "aria-invalid": true, "aria-describedby": id(`${f}-err`) } : {};
                     const Err = ({ f }: { f: string }) => d.errors[f] ? <p id={id(`${f}-err`)} className="mt-1 text-xs text-destructive">{d.errors[f]}</p> : null;
@@ -178,19 +186,19 @@ export default function AttendancePage() {
                         <td className="py-2"><b>{row.displayName}</b><br /><span className="text-muted-foreground">{row.studentRef}</span></td>
                         <td data-label="หลักฐานอ้างอิง" className="py-2 pr-2">
                           {open ? <><Input aria-label={`หลักฐานอ้างอิง ${row.displayName}`} placeholder="เช่น ใบลงชื่อ หน้า 1 ลำดับ 4" value={d.evidence}
-                            onChange={(e) => set(row.studentRef, { evidence: e.target.value })} {...errProps("evidence")} /><Err f="evidence" /></> : row.evidence}
+                            onChange={(e) => set(row.studentRef, { evidence: e.target.value })} {...errProps("evidence")} /><Err f="evidence" /></> : row.evidence ?? "—"}
                         </td>
                         <td data-label="การเข้าร่วม" className="py-2 pr-2">
                           {open ? <><select aria-label={`การเข้าร่วม ${row.displayName}`} className={selectClass} value={d.attended} {...errProps("attended")}
                             onChange={(e) => set(row.studentRef, { attended: e.target.value as Draft["attended"], ...(e.target.value === "no" ? { hours: "0" } : {}) })}>
                             <option value="">— เลือก —</option><option value="yes">เข้าร่วม</option><option value="no">ไม่เข้าร่วม</option>
-                          </select><Err f="attended" /></> : row.attended ? (sheet.countsHours ? "เข้าร่วม" : "เข้าร่วม (ไม่นับชั่วโมง)") : "ไม่เข้าร่วม"}
+                          </select><Err f="attended" /></> : row.attended === null ? "—" : row.attended ? (sheet.countsHours ? "เข้าร่วม" : "เข้าร่วม (ไม่นับชั่วโมง)") : "ไม่เข้าร่วม"}
                         </td>
                         {sheet.countsHours && (
                           <td data-label="ชั่วโมง" className="py-2 pr-2">
                             {open ? <><Input aria-label={`ชั่วโมง ${row.displayName}`} inputMode="numeric" className="w-20" value={d.hours}
                               onChange={(e) => set(row.studentRef, { hours: e.target.value })} {...errProps("hours")} /><Err f="hours" />
-                              {d.editing && <p className="mt-1 text-xs text-muted-foreground">ค่าเดิม {row.hours}</p>}</> : row.hours}
+                              {d.editing && <p className="mt-1 text-xs text-muted-foreground">ค่าเดิม {row.hours}</p>}</> : row.hours ?? "—"}
                           </td>
                         )}
                         <td data-label="สถานะ" className="py-2">
@@ -198,7 +206,7 @@ export default function AttendancePage() {
                           {row.source === "scan" && <Badge className="ml-1">สแกน</Badge>}
                         </td>
                         <td className="py-2">
-                          {row.status === "pending" ? (
+                          {own ? <span className="text-muted-foreground">ให้ผู้จัดหรือผู้บันทึกคนอื่นบันทึกให้คุณ</span> : row.status === "pending" ? (
                             <Button size="sm" onClick={() => saveOne(row)} disabled={d.saving}>บันทึกและยืนยัน<span className="sr-only"> {row.displayName}</span></Button>
                           ) : d.editing ? <span className="text-muted-foreground">กำลังแก้ไข</span> : (
                             <Button size="sm" variant="outline" onClick={() => set(row.studentRef, { editing: true })}>แก้ไข<span className="sr-only"> {row.displayName}</span></Button>

@@ -19,7 +19,7 @@ export type Activity = {
   id: number; organizerRef: string; organizerName: string; name: string; goal: string; activityType: string;
   location: string; needsApproval: boolean; approvalRef: string | null; unitActivityCode: string | null;
   countsHours: boolean; hoursCriteriaSource: string | null; capacity: number | null; registrationOpen: boolean;
-  registeredCount: number; registered: boolean; days: ActivityDay[]; outcomes: Outcome[];
+  registeredCount: number; registered: boolean; canRecord: boolean; days: ActivityDay[]; outcomes: Outcome[];
 };
 // One row per (activity, student, activity day): no saved row yet = รอตรวจสอบ (pending)
 export type AttendanceRow = {
@@ -40,6 +40,7 @@ export type EvidenceFile = {
   id: number; activityId: number; name: string; mimeType: string; size: number; version: number;
   sha256: string; note: string | null; uploadedBy: string; uploadedAt: string;
 };
+export type RecorderGrant = { accountRef: string; displayName: string; grantedBy: string; grantedAt: string };
 export const isFull = (a: { capacity: number | null; registeredCount: number }) => a.capacity !== null && a.registeredCount >= a.capacity;
 export type Reference = {
   version: string;

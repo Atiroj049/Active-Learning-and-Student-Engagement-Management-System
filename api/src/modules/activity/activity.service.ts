@@ -1,4 +1,5 @@
 import { HttpError } from '../../http-error.js';
+import type { Account } from '../access/account-source.js';
 import type { ActivityRepository } from './activity.repository.js';
 import { validateActivity } from './activity.validation.js';
 
@@ -7,13 +8,14 @@ export const isId = (id: number) => Number.isInteger(id) && id >= 1 && id <= 2_1
 export class ActivityService {
   constructor(private repo: ActivityRepository) {}
 
-  list(organizerRef?: string) {
-    return this.repo.list(organizerRef);
+  // SRS ภาคผนวก ง: a recorder account sees only the activities granted to it; `recording` asks for the same list for any role.
+  list(viewer: Account, only: { mine: boolean; recording: boolean }) {
+    return this.repo.list(only.mine ? viewer.ref : undefined, only.recording || viewer.role === 'recorder' ? viewer.ref : undefined);
   }
 
-  async get(id: number, viewerRef?: string) {
-    const activity = isId(id) ? await this.repo.get(id, viewerRef) : null;
-    if (!activity) throw new HttpError(404, 'ไม่พบกิจกรรม');
+  async get(id: number, viewer: Account) {
+    const activity = isId(id) ? await this.repo.get(id, viewer.ref) : null;
+    if (!activity || (viewer.role === 'recorder' && !activity.canRecord)) throw new HttpError(404, 'ไม่พบกิจกรรม');
     return activity;
   }
 
@@ -37,7 +39,7 @@ export class ActivityService {
   }
 
   // DR-02: only the organizer responsible for the activity may change it.
-  private async mustOwn(organizerRef: string, id: number) {
+  async mustOwn(organizerRef: string, id: number) {
     const owner = isId(id) ? await this.repo.organizerOf(id) : null;
     if (!owner) throw new HttpError(404, 'ไม่พบกิจกรรม');
     if (owner !== organizerRef) throw new HttpError(403, 'แก้ไขได้เฉพาะกิจกรรมที่คุณรับผิดชอบ');

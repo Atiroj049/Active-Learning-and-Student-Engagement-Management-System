@@ -127,6 +127,9 @@ export default function ActivityDetailPage() {
               // SRS 2.3: only students register; staff see the page read-only
               <p className="text-sm text-muted-foreground">การลงทะเบียนเปิดให้เฉพาะนักศึกษา บทบาทของคุณดูรายละเอียดได้อย่างเดียว</p>
             )}
+            {activity.canRecord && (
+              <Link href={`/organizer/attendance?activity=${activity.id}`} className={buttonVariants({ variant: "outline" })}>บันทึกการเข้าร่วม</Link>
+            )}
             {account.ref === activity.organizerRef && (
               <Link href={`/organizer/activities/${activity.id}/edit`} className={buttonVariants({ variant: "outline" })}>แก้ไขกิจกรรมนี้</Link>
             )}

@@ -5,14 +5,15 @@ import type { ActivityService } from './activity.service.js';
 
 export function activityRouter(activities: ActivityService): Router {
   const router = Router();
-  const me = (res: { locals: Record<string, unknown> }) => (res.locals.account as Account).ref;
+  const account = (res: { locals: Record<string, unknown> }) => res.locals.account as Account;
+  const me = (res: { locals: Record<string, unknown> }) => account(res).ref;
 
   router.get('/', async (req, res) => {
-    res.json(await activities.list(req.query.mine === '1' ? me(res) : undefined));
+    res.json(await activities.list(account(res), { mine: req.query.mine === '1', recording: req.query.recording === '1' }));
   });
 
   router.get('/:id', async (req, res) => {
-    res.json(await activities.get(Number(req.params.id), me(res)));
+    res.json(await activities.get(Number(req.params.id), account(res)));
   });
 
   router.post('/', requireRole('organizer'), async (req, res) => {

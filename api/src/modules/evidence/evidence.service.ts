@@ -59,7 +59,7 @@ export class EvidenceService {
     return file;
   }
 
-  // DR-02. shortcut: organizer only, add delegated recorders (FR03.09) for reading with the delegation UI
+  // DR-02, SRS ภาคผนวก ง: organizer only; a delegated recorder sees the evidence text on the attendance sheet, not these files
   async mustOwn(by: string, activityId: number) {
     const owner = isId(activityId) ? await this.activities.organizerOf(activityId) : null;
     if (!owner) throw new HttpError(404, 'ไม่พบกิจกรรม');

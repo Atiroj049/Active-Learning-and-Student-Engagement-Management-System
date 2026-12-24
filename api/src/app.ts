@@ -6,6 +6,9 @@ import type { AccountSource } from './modules/access/account-source.js';
 import { AuthService } from './modules/access/auth.service.js';
 import { authRouter } from './modules/access/auth.controller.js';
 import { requireAuth } from './modules/access/auth.middleware.js';
+import { RecorderRepository } from './modules/access/recorder.repository.js';
+import { RecorderService } from './modules/access/recorder.service.js';
+import { recorderRouter } from './modules/access/recorder.controller.js';
 import { ActivityRepository } from './modules/activity/activity.repository.js';
 import { ActivityService } from './modules/activity/activity.service.js';
 import { activityRouter } from './modules/activity/activity.controller.js';
@@ -41,12 +44,14 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, e
   app.use('/api/v1/auth', authRouter(auth));
   app.use('/api/v1/reference', requireAuth(auth), referenceRouter());
   const activityRepo = new ActivityRepository(db);
-  const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, jwtSecret);
+  const activities = new ActivityService(activityRepo);
+  const recorderRepo = new RecorderRepository(db);
+  const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, recorderRepo, jwtSecret);
   const evidence = new EvidenceService(new EvidenceRepository(db), activityRepo, filesDir);
   app.use('/api/v1/activities/:id', requireAuth(auth), registrationRouter(new RegistrationService(new RegistrationRepository(db))),
-    attendanceRouter(attendance, eticket), activityEvidenceRouter(evidence, evidenceMaxBytes));
+    attendanceRouter(attendance, eticket), activityEvidenceRouter(evidence, evidenceMaxBytes), recorderRouter(new RecorderService(recorderRepo, activities)));
   app.use('/api/v1/evidence', requireAuth(auth), evidenceRouter(evidence));
-  app.use('/api/v1/activities', requireAuth(auth), activityRouter(new ActivityService(activityRepo)));
+  app.use('/api/v1/activities', requireAuth(auth), activityRouter(activities));
   app.use('/api/v1/me', requireAuth(auth), myHoursRouter(attendance));
   app.use(errorHandler);
   return app;

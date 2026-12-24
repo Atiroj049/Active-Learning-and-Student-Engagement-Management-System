@@ -206,7 +206,7 @@ paths:
       summary: ผู้บันทึกที่ได้รับมอบสิทธิ์ในกิจกรรม
       x-requirements: [P5-FR03.09, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -226,7 +226,7 @@ paths:
       description: เป็นตัวเลือก ผู้จัดบันทึกเองได้เสมอ (BRL-02, CR-7) · บันทึกผู้มอบและเวลา · มอบซ้ำได้ผลเดิม
       x-requirements: [P5-FR03.09, BRL-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters:
         - { $ref: "#/components/parameters/ActivityId" }
         - { $ref: "#/components/parameters/AccountRef" }
@@ -252,7 +252,7 @@ paths:
       description: เก็บผู้ถอนและเวลา ข้อมูลที่ผู้บันทึกบันทึกไว้แล้วคงเดิม
       x-requirements: [P5-FR03.09]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters:
         - { $ref: "#/components/parameters/ActivityId" }
         - { $ref: "#/components/parameters/AccountRef" }
@@ -430,6 +430,7 @@ paths:
       x-status: implemented
       parameters:
         - { name: mine, in: query, required: false, description: "1 = เฉพาะกิจกรรมของฉัน", schema: { type: string, enum: ["1"] } }
+        - { name: recording, in: query, required: false, description: "1 = เฉพาะกิจกรรมที่ผู้เรียกบันทึกการเข้าร่วมได้ ทั้งที่รับผิดชอบและที่ได้รับมอบสิทธิ์ (P5-FR03.09)", schema: { type: string, enum: ["1"] } }
         - { name: q, in: query, required: false, description: คำค้นในชื่อกิจกรรม ไม่สนตัวพิมพ์เล็กใหญ่, schema: { type: string, maxLength: 100 } }
         - { name: year, in: query, required: false, description: ปี ค.ศ. ของวันกิจกรรม หน้าเว็บแปลงจาก พ.ศ. ให้, schema: { type: integer, minimum: 2000, maximum: 2100 }, example: 2027 }
         - { name: month, in: query, required: false, description: เดือนของวันกิจกรรม, schema: { type: integer, minimum: 1, maximum: 12 } }
@@ -484,7 +485,7 @@ paths:
       tags: [activity]
       operationId: getActivity
       summary: รายละเอียดกิจกรรม คำอธิบาย วันกิจกรรม และ PLO/CLO
-      description: "`registered` บอกว่าผู้เรียกลงทะเบียนแล้วหรือไม่ (นักศึกษาเห็นสถานะของตนเองเท่านั้น DR-02)"
+      description: "`registered` บอกว่าผู้เรียกลงทะเบียนแล้วหรือไม่ (นักศึกษาเห็นสถานะของตนเองเท่านั้น DR-02) บัญชีผู้บันทึกเปิดกิจกรรมที่ไม่ได้รับมอบสิทธิ์จะได้ 404"
       x-requirements: [P5-FR01.01, P5-FR01.03, P5-FR01.04, P5-FR02.01, P5-FR02.06]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
       x-status: implemented
@@ -740,7 +741,6 @@ paths:
       summary: ใบบันทึกการเข้าร่วมของวันกิจกรรมหนึ่งวัน
       description: |
         ทุกคนที่ลงทะเบียน 1 แถว ยังไม่มีการบันทึก = `pending` (รอตรวจสอบ) บันทึกแล้ว = `verified` (ตรวจสอบแล้ว)
-        โค้ดต้นแบบให้เฉพาะผู้จัดเจ้าของกิจกรรม ผู้บันทึกที่ได้รับมอบหมายเพิ่มพร้อม P5-FR03.09
       x-requirements: [P5-FR03.01, P5-FR03.06, P5-FR03.10, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
       x-status: implemented
@@ -1733,7 +1733,7 @@ components:
 
     ActivityDetail:
       type: object
-      required: [id, organizerRef, organizerName, name, goal, activityType, location, needsApproval, countsHours, registrationOpen, registeredCount, registered, days, outcomes]
+      required: [id, organizerRef, organizerName, name, goal, activityType, location, needsApproval, countsHours, registrationOpen, registeredCount, registered, canRecord, days, outcomes]
       properties:
         id: { type: integer }
         organizerRef: { type: string }
@@ -1753,6 +1753,7 @@ components:
         registrationOpen: { type: boolean }
         registeredCount: { type: integer }
         registered: { type: boolean, description: ผู้เรียกลงทะเบียนกิจกรรมนี้แล้วหรือไม่ }
+        canRecord: { type: boolean, description: ผู้เรียกบันทึกการเข้าร่วมของกิจกรรมนี้ได้หรือไม่ (P5-FR03.01 P5-FR03.09) }
         days: { type: array, items: { $ref: "#/components/schemas/ActivityDay" } }
         outcomes: { type: array, items: { $ref: "#/components/schemas/OutcomeRef" } }
 

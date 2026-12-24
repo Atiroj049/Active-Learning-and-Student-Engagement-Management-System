@@ -59,6 +59,9 @@ export default function MyActivitiesPage() {
                     <Link href={`/organizer/attendance?activity=${a.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                       บันทึกการเข้าร่วม<span className="sr-only"> {a.name}</span>
                     </Link>
+                    <Link href={`/organizer/activities/${a.id}/recorders`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      ผู้บันทึก<span className="sr-only"> {a.name}</span>
+                    </Link>
                     <Link href={`/organizer/activities/${a.id}/evidence`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                       หลักฐาน<span className="sr-only"> {a.name}</span>
                     </Link>

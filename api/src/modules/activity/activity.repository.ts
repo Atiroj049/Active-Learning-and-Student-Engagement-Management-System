@@ -3,6 +3,10 @@ import { inTransaction, type Db } from '../../db.js';
 import { HttpError } from '../../http-error.js';
 import type { ActivityInput } from './activity.validation.js';
 
+// The organizer, or an account with an active grant (P5-FR03.01, P5-FR03.09)
+const canRecord = (ref: string) => `(a.organizer_ref = ${ref} OR EXISTS (SELECT 1 FROM activity_recorders g
+  WHERE g.activity_id = a.id AND g.account_ref = ${ref} AND g.revoked_at IS NULL))`;
+
 const SELECT_ACTIVITY = `
   SELECT a.id, a.organizer_ref AS "organizerRef", acc.display_name AS "organizerName", a.name, a.goal,
          a.activity_type AS "activityType", a.location, a.needs_approval AS "needsApproval",
@@ -10,13 +14,14 @@ const SELECT_ACTIVITY = `
          a.counts_hours AS "countsHours", a.hours_criteria_source AS "hoursCriteriaSource",
          a.capacity, a.registration_open AS "registrationOpen",
          (SELECT count(*)::int FROM registrations r WHERE r.activity_id = a.id) AS "registeredCount",
-         EXISTS (SELECT 1 FROM registrations r WHERE r.activity_id = a.id AND r.student_ref = $2) AS registered
+         EXISTS (SELECT 1 FROM registrations r WHERE r.activity_id = a.id AND r.student_ref = $2) AS registered,
+         ${canRecord('$2')} AS "canRecord"
   FROM activities a JOIN accounts acc ON acc.ref = a.organizer_ref`;
 
 export class ActivityRepository {
   constructor(private db: Db) {}
 
-  async list(organizerRef?: string) {
+  async list(organizerRef?: string, recorderRef?: string) {
     const { rows } = await this.db.query(`
       SELECT a.id, a.name, a.activity_type AS "activityType", a.location, a.counts_hours AS "countsHours",
              a.capacity, a.registration_open AS "registrationOpen", a.organizer_ref AS "organizerRef",
@@ -28,8 +33,8 @@ export class ActivityRepository {
                 LEFT JOIN attendance t ON t.activity_id = r.activity_id AND t.student_ref = r.student_ref AND t.day = rd.day
               WHERE r.activity_id = a.id AND t.day IS NULL) AS "pendingCount"
       FROM activities a LEFT JOIN activity_days d ON d.activity_id = a.id
-      WHERE $1::text IS NULL OR a.organizer_ref = $1
-      GROUP BY a.id ORDER BY min(d.day) DESC, a.id DESC`, [organizerRef ?? null]);
+      WHERE ($1::text IS NULL OR a.organizer_ref = $1) AND ($2::text IS NULL OR ${canRecord('$2')})
+      GROUP BY a.id ORDER BY min(d.day) DESC, a.id DESC`, [organizerRef ?? null, recorderRef ?? null]);
     return rows;
   }
 
