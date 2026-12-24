@@ -1,10 +1,11 @@
 import { Router, type CookieOptions } from 'express';
+import type { PrivacyRepository } from './privacy.repository.js';
 import { AuthService, SESSION_MINUTES } from './auth.service.js';
 
 export const SESSION_COOKIE = 'p5_session';
 const cookieOptions: CookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' };
 
-export function authRouter(auth: AuthService): Router {
+export function authRouter(auth: AuthService, privacy: PrivacyRepository): Router {
   const router = Router();
 
   router.post('/login', async (req, res) => {
@@ -25,7 +26,7 @@ export function authRouter(auth: AuthService): Router {
   router.get('/me', async (req, res) => {
     const account = await auth.verify(req.cookies?.[SESSION_COOKIE] ?? '');
     if (!account) return res.status(401).json({ code: 'UNAUTHENTICATED', message: 'กรุณาเข้าสู่ระบบ' });
-    res.json(account);
+    res.json({ ...account, ...(await privacy.status(account.ref)) });
   });
 
   return router;

@@ -35,6 +35,7 @@ export class ReportService {
   // ADR-03: aggregate data only, copied once
   async create(by: Account, activityId: number, body: unknown) {
     await this.activities.mustOwn(by.ref, activityId);
+    await this.activities.mustHaveData(activityId);
     const dataAsOf = new Date();
     const evidence = await this.chosenFiles(by.ref, activityId, (body ?? {}) as Record<string, unknown>);
     const a = await this.activities.get(activityId, by);
@@ -67,6 +68,7 @@ export class ReportService {
   // P5-CFR03.02: names and hours of now, not of the report version
   async roster(by: Account, id: number) {
     const { snapshot, activityId, version } = await this.get(by.ref, id);
+    await this.activities.mustHaveData(activityId);
     return { name: snapshot.activity.name, version, ...(await this.summary.roster(by, activityId)) };
   }
 

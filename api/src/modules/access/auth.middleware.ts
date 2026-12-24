@@ -4,6 +4,17 @@ import type { Account, Role } from './account-source.js';
 import { SESSION_COOKIE } from './auth.controller.js';
 import type { ApiKeys } from './api-key.js';
 import type { AuthService } from './auth.service.js';
+import type { PrivacyRepository } from './privacy.repository.js';
+
+// DR-07: nothing else works until the current privacy notice is acknowledged
+export function requireNotice(privacy: PrivacyRepository): RequestHandler {
+  return async (_req, res, next) => {
+    if (!(await privacy.status((res.locals.account as Account).ref)).privacyNoticeAcknowledged) {
+      throw new HttpError(403, 'กรุณาอ่านและกดรับทราบประกาศความเป็นส่วนตัวก่อนใช้งาน', undefined, 'PRIVACY_NOTICE_REQUIRED');
+    }
+    next();
+  };
+}
 
 // Puts the signed-in account in res.locals.account, or answers 401.
 export function requireAuth(auth: AuthService): RequestHandler {
@@ -16,11 +27,10 @@ export function requireAuth(auth: AuthService): RequestHandler {
 }
 
 // /import-batches and /exports: a partner's X-API-Key (res.locals.partner), or a signed-in user when no key is sent
-export function apiKeyOrSession(keys: ApiKeys, auth: AuthService): RequestHandler {
-  const session = requireAuth(auth);
+export function apiKeyOrSession(keys: ApiKeys, signedIn: RequestHandler): RequestHandler {
   return async (req, res, next) => {
     const key = req.get('X-API-Key');
-    if (key === undefined) return session(req, res, next);
+    if (key === undefined) return signedIn(req, res, next);
     res.locals.partner = await keys.verify(key);
     next();
   };

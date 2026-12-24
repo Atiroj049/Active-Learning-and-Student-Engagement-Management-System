@@ -1,25 +1,24 @@
+import { isDate } from '../../thai-time.js';
 import { ACTIVITY_TYPES } from '../reference/reference.data.js';
 import { MOCK_OUTCOMES, type Outcomes } from '../reference/reference.service.js';
 
 export type ActivityDay = { day: string; startsAt: string; endsAt: string; maxHours: number | null };
 export type Outcome = { kind: 'PLO' | 'CLO'; code: string; version: string; courseCode: string | null };
 export type ActivityInput = {
-  name: string; goal: string; activityType: string; location: string;
+  name: string; goal: string; description: string | null; activityType: string; location: string;
   needsApproval: boolean; approvalRef: string | null; unitActivityCode: string | null;
   countsHours: boolean; hoursCriteriaSource: string | null; capacity: number | null;
   days: ActivityDay[]; outcomes: Outcome[];
 };
 
 const MAX_HOURS_PER_DAY = 9; // ประกาศ มทร.ล้านนา 2567 ข้อ 8
-// Technical limits, not from the SRS: they keep one request from storing oversized data or overflowing an integer column
-const MAX_LENGTH = { name: 200, goal: 2000, location: 200, approvalRef: 100, unitActivityCode: 100, hoursCriteriaSource: 500 };
+// Technical limits, not from the SRS except description: they keep one request from storing oversized data or overflowing an integer column
+const MAX_LENGTH = { name: 200, goal: 2000, description: 5000, location: 200, approvalRef: 100, unitActivityCode: 100, hoursCriteriaSource: 500 };
 const MAX_CAPACITY = 10_000;
 const MAX_DAYS = 60;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
-  && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
 
 type Raw = Record<string, unknown>; // untrusted JSON: every field is checked before use
 
@@ -102,7 +101,7 @@ export function validateActivity(input: unknown, reference: Outcomes = MOCK_OUTC
   if (Object.keys(errors).length) return { errors };
   return {
     value: {
-      name, goal, activityType, location, needsApproval,
+      name, goal, description: text(body?.description) || null, activityType, location, needsApproval,
       approvalRef: needsApproval ? approvalRef : null, unitActivityCode: needsApproval ? unitActivityCode : null,
       countsHours, hoursCriteriaSource, capacity, days, outcomes,
     },

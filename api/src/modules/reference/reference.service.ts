@@ -1,4 +1,5 @@
-import { bangkokDay } from '../../thai-time.js';
+import { HttpError } from '../../http-error.js';
+import { bangkokDay, isDate } from '../../thai-time.js';
 import { ACTIVITY_TYPES, COURSES, OUTCOME_VERSION, PLOS, TERMS } from './reference.data.js';
 import type { Item, ReferenceRepository } from './reference.repository.js';
 
@@ -24,6 +25,21 @@ export class ReferenceService {
     const { terms } = await this.get();
     const today = bangkokDay(new Date());
     return terms.filter((t) => t.startsOn <= today).at(-1) ?? terms[0];
+  }
+
+  async range(query: Record<string, unknown>): Promise<Range> {
+    const term = await this.currentTerm();
+    const errors: Record<string, string> = {};
+    const day = (field: 'from' | 'to', fallback: string) => {
+      const v = query[field];
+      if (v === undefined || v === '') return fallback;
+      if (typeof v !== 'string' || !isDate(v)) errors[field] = 'กรุณาระบุวันที่ให้ถูกต้อง';
+      return v as string;
+    };
+    const range = { from: day('from', term.startsOn), to: day('to', term.endsOn) };
+    if (!Object.keys(errors).length && range.from > range.to) errors.to = 'วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น';
+    if (Object.keys(errors).length) throw new HttpError(400, 'ช่วงวันที่ไม่ถูกต้อง', errors);
+    return range;
   }
 
   // The academic year and term of an activity. Outside every known term, the year is counted from June and the term stays empty.

@@ -5,6 +5,19 @@ export type RegisterResult = 'ok' | 'no_activity' | 'student_not_found' | 'dupli
 export class RegistrationRepository {
   constructor(private db: Db) {}
 
+  async list(activityId: number) {
+    return (await this.db.query(`SELECT r.student_ref AS "studentRef", acc.display_name AS "displayName", r.registered_at AS "registeredAt"
+      FROM registrations r JOIN accounts acc ON acc.ref = r.student_ref WHERE r.activity_id = $1 ORDER BY r.student_ref`, [activityId])).rows;
+  }
+
+  // P5-FR02.08. False when there is no such activity.
+  async pin(activityId: number, studentRef: string, pinned: boolean) {
+    if (!(await this.db.query('SELECT 1 FROM activities WHERE id = $1', [activityId])).rowCount) return false;
+    await this.db.query(pinned ? 'INSERT INTO activity_pins (activity_id, student_ref) VALUES ($1, $2) ON CONFLICT DO NOTHING'
+      : 'DELETE FROM activity_pins WHERE activity_id = $1 AND student_ref = $2', [activityId, studentRef]);
+    return true;
+  }
+
   // ADR-02: lock the activity row so the open/capacity check and the insert happen as one step; the PK stops duplicates.
   register(activityId: number, studentRef: string): Promise<RegisterResult> {
     return inTransaction(this.db, async (c) => {

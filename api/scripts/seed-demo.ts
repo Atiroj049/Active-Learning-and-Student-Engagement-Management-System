@@ -6,7 +6,7 @@ import { validateActivity } from '../src/modules/activity/activity.validation.js
 const db = createDb(process.env.DATABASE_URL!);
 await migrate(db);
 const repo = new ActivityRepository(db);
-if ((await repo.list('T001')).length) {
+if ((await repo.list('T001', { mine: true })).length) {
   console.log('T001 already has activities, nothing added');
   process.exit(0);
 }

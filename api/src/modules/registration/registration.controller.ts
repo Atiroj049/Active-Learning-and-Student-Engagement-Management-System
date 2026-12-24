@@ -10,5 +10,16 @@ export function registrationRouter(registrations: RegistrationService): Router {
     await registrations.register(Number((req.params as { id?: string }).id), (res.locals.account as Account).ref);
     res.status(201).json({ registered: true });
   });
+  router.get('/registrations', async (req, res) => {
+    res.json(await registrations.list((res.locals.account as Account).ref, Number((req.params as { id?: string }).id)));
+  });
+  router.put('/pin', requireRole('student'), async (req, res) => {
+    await registrations.pin((res.locals.account as Account).ref, Number((req.params as { id?: string }).id), true);
+    res.status(204).end();
+  });
+  router.delete('/pin', requireRole('student'), async (req, res) => {
+    await registrations.pin((res.locals.account as Account).ref, Number((req.params as { id?: string }).id), false);
+    res.status(204).end();
+  });
   return router;
 }

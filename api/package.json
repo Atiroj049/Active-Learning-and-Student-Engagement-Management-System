@@ -8,6 +8,10 @@
     "typecheck": "tsc --noEmit",
     "hash-password": "tsx scripts/hash-password.ts",
     "import-accounts": "tsx --env-file=.env scripts/import-accounts.ts",
+    "create-api-key": "tsx --env-file=.env scripts/create-api-key.ts",
+    "grant-import": "tsx --env-file=.env scripts/grant-import.ts",
+    "publish-notice": "tsx --env-file=.env scripts/publish-notice.ts",
+    "mock-p1p2": "tsx scripts/mock-p1p2.ts",
     "seed-demo": "tsx --env-file=.env scripts/seed-demo.ts"
   },
   "dependencies": {

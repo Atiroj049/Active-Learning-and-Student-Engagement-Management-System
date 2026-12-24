@@ -1,4 +1,5 @@
 import { inTransaction, type Db } from '../../db.js';
+import type { Range } from '../reference/reference.service.js';
 
 export const bangkokTime = (d: Date) => d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
 
@@ -115,14 +116,33 @@ export class AttendanceRepository {
     return { days, rows };
   }
 
+  // P5-FR05.03: one row per student over the activities of this organizer. sum() is null while nothing is verified (P5-FR05.05).
+  async hoursByStudent(organizerRef: string, { from, to }: Range) {
+    return (await this.db.query(`
+      SELECT r.student_ref AS "studentRef", acc.display_name AS "displayName", sum(t.hours)::int AS "verifiedHours", count(*) FILTER (WHERE t.day IS NULL)::int AS "pendingCount"
+      FROM activities a JOIN activity_days d ON d.activity_id = a.id JOIN registrations r ON r.activity_id = a.id JOIN accounts acc ON acc.ref = r.student_ref
+      LEFT JOIN attendance t ON t.activity_id = r.activity_id AND t.student_ref = r.student_ref AND t.day = d.day
+      WHERE a.organizer_ref = $1 AND d.day BETWEEN $2 AND $3 GROUP BY r.student_ref, acc.display_name ORDER BY r.student_ref`, [organizerRef, from, to])).rows;
+  }
+
+  async history(activityId: number, studentRef?: string) {
+    return (await this.db.query(`
+      SELECT h.student_ref AS "studentRef", s.display_name AS "displayName", to_char(h.day, 'YYYY-MM-DD') AS day,
+             json_build_object('attended', h.old_attended, 'evidence', h.old_evidence, 'hours', h.old_hours) AS old,
+             json_build_object('attended', h.new_attended, 'evidence', h.new_evidence, 'hours', h.new_hours) AS new,
+             h.reason, h.changed_by AS "changedBy", b.display_name AS "changedByName", h.changed_at AS "changedAt"
+      FROM attendance_history h JOIN accounts s ON s.ref = h.student_ref JOIN accounts b ON b.ref = h.changed_by
+      WHERE h.activity_id = $1 AND ($2::text IS NULL OR h.student_ref = $2) ORDER BY h.id DESC`, [activityId, studentRef ?? null])).rows;
+  }
+
   // FR03.04–FR03.06: one row per registered activity day; only verified rows count toward the total.
-  async myHours(studentRef: string) {
+  async myHours(studentRef: string, { from, to }: Range) {
     const rows = (await this.db.query(`
       SELECT a.id AS "activityId", a.name AS "activityName", a.counts_hours AS "countsHours", to_char(d.day, 'YYYY-MM-DD') AS day, ${ROW}
       FROM registrations r JOIN accounts acc ON acc.ref = r.student_ref JOIN activities a ON a.id = r.activity_id
       JOIN activity_days d ON d.activity_id = r.activity_id
       LEFT JOIN attendance t ON t.activity_id = r.activity_id AND t.student_ref = r.student_ref AND t.day = d.day
-      WHERE r.student_ref = $1 ORDER BY d.day DESC, a.id`, [studentRef])).rows
+      WHERE r.student_ref = $1 AND d.day BETWEEN $2 AND $3 ORDER BY d.day DESC, a.id`, [studentRef, from, to])).rows
       .map(({ studentRef: _s, displayName: _d, ...row }) => row);
     const verified = rows.filter((r) => r.status === 'verified');
     return { totalHours: verified.reduce((sum, r) => sum + r.hours, 0), pendingCount: rows.length - verified.length, rows };

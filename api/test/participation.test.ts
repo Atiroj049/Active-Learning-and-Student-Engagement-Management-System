@@ -73,11 +73,11 @@ describe('POST /api/v1/activities/:id/registrations', () => {
   it('refuses when the student record cannot be found (FR02.05)', async () => {
     const id = await activity();
     await as(S2);
-    await db.query('DELETE FROM accounts WHERE ref = $1', [S2]); // signed in, then removed by a re-import
+    await db.query(`UPDATE accounts SET role = 'recorder' WHERE ref = $1`, [S2]); // signed in, then changed by a re-import
     const res = await register(S2, id);
     expect(res.status).toBe(422);
     expect(res.body.code).toBe('STUDENT_NOT_FOUND');
-    await db.query(`INSERT INTO accounts (ref, display_name, role, password_hash) SELECT $1, 'สมหญิง ขยัน', 'student', password_hash FROM accounts WHERE ref = $2`, [S2, S1]);
+    await db.query(`UPDATE accounts SET role = 'student' WHERE ref = $1`, [S2]);
   });
 
   it('lets only students register, and 404s an unknown activity', async () => {

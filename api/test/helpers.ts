@@ -25,6 +25,8 @@ export async function testDb(): Promise<Db> {
     { ref: 'R001', displayName: 'ผู้บันทึก หนึ่ง', role: 'recorder', passwordHash },
     { ref: 'R002', displayName: 'ผู้บันทึก สอง', role: 'recorder', passwordHash },
   ]);
+  // The tests are about what comes after the privacy notice; privacy.test.ts covers the notice itself
+  await db.query('INSERT INTO privacy_acknowledgements (account_ref, notice_version) SELECT ref, version FROM accounts, privacy_notices WHERE is_current');
   return db;
 }
 

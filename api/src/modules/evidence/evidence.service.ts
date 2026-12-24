@@ -8,11 +8,13 @@ import { isId } from '../activity/activity.service.js';
 import type { EvidenceRepository } from './evidence.repository.js';
 
 // CR-18 (#45): PDF, JPG and PNG, recognised by their first bytes. The name must match too, or a PDF saved as .html would open in a browser.
-const TYPES = [
+export const FILE_TYPES = [
   { mimeType: 'application/pdf', magic: Buffer.from('%PDF-'), ext: /\.pdf$/i },
   { mimeType: 'image/jpeg', magic: Buffer.from([0xff, 0xd8, 0xff]), ext: /\.jpe?g$/i },
   { mimeType: 'image/png', magic: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ext: /\.png$/i },
 ];
+
+export const startsWith = (bytes: Buffer, magic: Buffer) => bytes.subarray(0, magic.length).equals(magic);
 
 export type Upload = { path: string; filename: string; originalname: string; size: number };
 
@@ -41,7 +43,7 @@ export class EvidenceService {
       const note = typeof rawNote === 'string' ? rawNote.trim() : '';
       if (note.length > 200) throw invalid('note', 'ไม่เกิน 200 ตัวอักษร');
       const bytes = await readFile(file.path);
-      const type = TYPES.find((t) => bytes.subarray(0, t.magic.length).equals(t.magic) && t.ext.test(name));
+      const type = FILE_TYPES.find((t) => startsWith(bytes, t.magic) && t.ext.test(name));
       if (!type) throw new HttpError(415, 'รับเฉพาะ PDF, JPG และ PNG และนามสกุลไฟล์ต้องตรงกับเนื้อไฟล์', undefined, 'FILE_TYPE_NOT_ALLOWED');
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       await rename(file.path, stored);

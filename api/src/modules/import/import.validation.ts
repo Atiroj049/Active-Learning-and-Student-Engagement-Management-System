@@ -1,4 +1,5 @@
 import type { RowError } from '../../partner-error.js';
+import { isDate } from '../../thai-time.js';
 
 export type Item = {
   kind: string; code: string; version: string; label: string; parentCode: string | null; validFrom: string | null; validTo: string | null;
@@ -12,7 +13,6 @@ const FIELDS = ['schema_version', 'interface_id', 'source_system', 'target_syste
 const isObject = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && !!v.trim() && v.length <= max;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
-const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 
 // C4 Master V1.1 envelope (openapi: Envelope), as far as P5 uses it
 export function envelopeErrors(body: unknown): RowError[] {
