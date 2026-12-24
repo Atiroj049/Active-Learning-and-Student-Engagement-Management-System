@@ -3,7 +3,7 @@
 #
 # x-requirements  ความต้องการใน SRS ฉบับ 1.4 ที่ operation นี้รองรับ ใช้สอบย้อนกลับ (RTM) และตั้งกรณีทดสอบ API
 # x-roles         บทบาทที่เรียกได้ ตรงกับตารางสิทธิ์ใน SRS ภาคผนวก ง (DR-02, UI-04)
-# x-status        implemented = มีในโค้ดต้นแบบแล้ว (api/src) · planned = ออกแบบแล้ว ยังไม่ได้เขียนโค้ด
+# x-status        implemented = มีในโค้ดต้นแบบแล้ว (api/src) · planned = ออกแบบแล้ว ยังไม่ได้เขียนโค้ด (ตอนนี้มีโค้ดครบทุก operation)
 # tags            ชื่อโมดูลตรงกับ C3 (SDD ตารางที่ 3 รูปที่ 2)
 # ทุก operation ที่ไม่ได้เขียน security ไว้ ต้องมี cookie เซสชัน และตอบ 401 เมื่อไม่มีหรือหมดอายุ (P5-CFR04.04)
 openapi: 3.1.0
@@ -26,6 +26,8 @@ info:
     - E-ticket QR (CR-8) เลื่อนไปรอบหลัง จึงไม่อยู่ในสเปกฉบับนี้
 
     ประวัติ
+    - 1.1 ปรับหลังเขียนโค้ดครบ (24 ธ.ค. 2569) ทุก operation มีในโค้ดแล้ว ไม่เพิ่ม endpoint เพิ่มเฉพาะฟิลด์ที่หน้าเว็บต้องใช้ (`canImport`, `terms`, `latestReport`, `personalDataDeletedAt`, `certifiedByName`, `pack`, ชื่อในประวัติการแก้ไข และข้อมูลชุดใน Receipt)
+      และรหัส `PERSONAL_DATA_DELETED` · ยังไม่มีในโค้ด: การจำกัดจำนวนครั้งที่เข้าสู่ระบบ (`LOGIN_RATE_LIMITED`) และการแบ่งหน้ารายการ (P5-N03)
     - 1.1 (ร่าง 23 ธ.ค. 2569) ปรับตาม SRS ฉบับ 1.4 (CR-18 ถึง CR-23, #45, #51–#55) เพิ่ม API โปสเตอร์ 3 รายการ รวมเป็น 48 operation และเพิ่ม `description` ของกิจกรรม
       เพิ่มรหัส `REFLECTION_HAS_ANSWERS` · ผู้มีสิทธิ์ตอบ Reflection คือผู้ที่ถูกบันทึกว่าเข้าร่วมอย่างน้อย 1 วัน · ผู้จัดดูและค้นหาได้ทุกกิจกรรม · จำนวนรับต้องไม่น้อยกว่าผู้ลงทะเบียนแล้ว
       คำตอบของผู้ที่ถูกแก้เป็นไม่เข้าร่วมเก็บไว้แต่ไม่นับ · เพิ่ม `reflectionSummary` ใน ActivityOutcome ให้ผู้จัดเขียนข้อความสรุป ใช้ใน PDF และ IF05
@@ -154,7 +156,7 @@ paths:
         เนื้อหาตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 มาตรา 23 (DR-08) ระยะเวลาเก็บ 4 ปีตาม DR-04 ส่วนผู้รับผิดชอบข้อมูลและช่องทางติดต่อรอ TBD-06
       x-requirements: [DR-08, DR-09]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
-      x-status: planned
+      x-status: implemented
       responses:
         "200":
           description: ประกาศรุ่นปัจจุบัน และสถานะการรับทราบของผู้ใช้
@@ -174,7 +176,7 @@ paths:
         กดซ้ำรุ่นเดิมได้ผลเดิม ไม่สร้างรายการใหม่
       x-requirements: [DR-07]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
-      x-status: planned
+      x-status: implemented
       requestBody:
         required: true
         content:
@@ -293,7 +295,8 @@ paths:
         (1) ระบบคู่เชื่อมส่ง Envelope JSON พร้อม `X-API-Key` scope `imports:preview:IF01` หรือ `imports:preview:IF09` (P5-CFR01.05)
         API Key สร้างได้เฉพาะ preview การ commit เป็นของผู้ใช้ที่มีสิทธิ์เสมอ
         (2) ผู้จัดที่ได้รับสิทธิ์นำเข้าอัปโหลดไฟล์ CSV/XLSX พร้อม `interface_id` และ `mapping_profile_id` ไม่เกิน 10 MB
-        ตรวจ source_system และ target_system กับตัวตนของผู้เรียก ไม่เชื่อค่าใน body อย่างเดียว · ผู้รับคำนวณ checksum จาก canonical JSON เอง
+        ตรวจ source_system และ target_system กับตัวตนของผู้เรียก ไม่เชื่อค่าใน body อย่างเดียว · ผู้รับคำนวณ checksum จาก canonical JSON เอง โดยไม่นับ exported_at
+        ตัวอย่างใช้ยืนยันได้ภายใน 24 ชั่วโมง ถ้าเกินให้ส่งชุดเดิมเข้ามาตรวจใหม่
         กันซ้ำด้วย UNIQUE(source_system, batch_id) และ UNIQUE(source_system, source_record_id, source_record_version)
         - batch เดิม payload เดิม ตอบ 200 พร้อม Receipt เดิม ไม่เพิ่มรายการ (P5-CFR01.04)
         - batch เดิมแต่ payload ต่าง ตอบ 409 `BATCH_CONFLICT` ทั้งแพ็ก (P5-CFR01.06)
@@ -302,7 +305,7 @@ paths:
         - apiKey: []
       x-requirements: [P5-CFR01.01, P5-CFR01.02, P5-CFR01.03, P5-CFR01.04, P5-CFR01.05, P5-CFR01.06, P5-N02, P5-N02.01, P5-N06.01, CON-04]
       x-roles: [ผู้จัดกิจกรรม (สิทธิ์นำเข้า), ระบบคู่เชื่อม P1+P2]
-      x-status: planned
+      x-status: implemented
       requestBody:
         required: true
         content:
@@ -326,7 +329,7 @@ paths:
               properties:
                 file: { type: string, format: binary, description: "ไฟล์ CSV/XLSX ไม่เกิน 10 MB ไม่เกิน 5,000 แถว" }
                 interface_id: { type: string, enum: [IF01, IF09] }
-                mapping_profile_id: { type: string, description: "โปรไฟล์แปลงคอลัมน์ของไฟล์เป็น records[].data" }
+                mapping_profile_id: { type: string, enum: [p5-reference-v1], description: "โปรไฟล์แปลงคอลัมน์ของไฟล์เป็น records[].data คอลัมน์คือ source_record_id, source_record_version, kind, code, version, label, parent_code, valid_from, valid_to" }
       responses:
         "200":
           description: batch เดิม payload เดิม ตอบ Receipt เดิม ไม่เพิ่มรายการ (P5-CFR01.04)
@@ -361,7 +364,7 @@ paths:
       summary: ผลตรวจและตัวอย่างข้อมูลของ batch ที่รับไว้
       x-requirements: [P5-CFR01.02]
       x-roles: [ผู้จัดกิจกรรม (สิทธิ์นำเข้า), ระบบคู่เชื่อม P1+P2 (batch ของตนเอง)]
-      x-status: planned
+      x-status: implemented
       security:
         - session: []
         - apiKey: []
@@ -386,7 +389,7 @@ paths:
         นำเข้าทั้ง batch ใน transaction เดียว มีแถวผิดแม้แถวเดียวไม่นำเข้าเลย (P5-CFR01.03) · ยืนยันซ้ำได้ผลเดิม
       x-requirements: [P5-CFR01.02, P5-CFR01.03, P5-CFR01.04, P5-CFR01.06, P5-N02, P5-N02.01]
       x-roles: [ผู้จัดกิจกรรม (สิทธิ์นำเข้า)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ImportBatchId" }]
       requestBody:
         required: true
@@ -419,12 +422,12 @@ paths:
     get:
       tags: [activity]
       operationId: listActivities
-      summary: รายการกิจกรรม ค้นหาจากชื่อและวันที่ (การค้นหาและปักหมุดยังไม่มีในโค้ด)
+      summary: รายการกิจกรรม ค้นหาจากชื่อและวันที่
       description: |
         ผู้จัดเห็นและค้นหาได้ทุกกิจกรรม แต่แก้ไขได้เฉพาะกิจกรรมของตน (SRS ตารางที่ 28) `mine=1` เหลือเฉพาะกิจกรรมที่ตนรับผิดชอบ (หน้า 05) ผู้บันทึกเห็นเฉพาะกิจกรรมที่ได้รับมอบหมาย
         เรียงจากวันแรกของกิจกรรมล่าสุด ขนาดหน้าและการแบ่งหน้าเพิ่มตาม P5-N03 (planned)
-        ค้นหา (P5-FR01.08, planned): `q` `year` `month` `day` ใช้ร่วมกันได้ทุกแบบ กิจกรรมหลายวันตรงเงื่อนไขเมื่อมีวันกิจกรรมวันใดวันหนึ่งตรง
-        ปักหมุด (P5-FR02.08, planned): สำหรับนักศึกษา กิจกรรมที่ตนปักหมุดขึ้นก่อน แล้วจึงเรียงตามปกติ บทบาทอื่นไม่มีฟิลด์ `pinned`
+        ค้นหา (P5-FR01.08): `q` `year` `month` `day` ใช้ร่วมกันได้ทุกแบบ กิจกรรมหลายวันตรงเงื่อนไขเมื่อมีวันกิจกรรมวันใดวันหนึ่งตรง
+        ปักหมุด (P5-FR02.08): สำหรับนักศึกษา กิจกรรมที่ตนปักหมุดขึ้นก่อน แล้วจึงเรียงตามปกติ บทบาทอื่นไม่มีฟิลด์ `pinned`
       x-requirements: [P5-FR01.01, P5-FR01.08, P5-FR02.01, P5-FR02.06, P5-FR02.08, P5-N03]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
       x-status: implemented
@@ -544,7 +547,7 @@ paths:
       description: ดูได้หลังเข้าสู่ระบบตามสิทธิ์ดูกิจกรรม ไม่มี URL สาธารณะของไฟล์ (CON-05) ไม่มีโปสเตอร์ตอบ 404
       x-requirements: [P5-FR01.09, CON-05]
       x-roles: [นักศึกษา, ผู้จัดกิจกรรม, ผู้บันทึกการเข้าร่วม]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -564,7 +567,7 @@ paths:
       description: กิจกรรมละ 1 ภาพ รับเฉพาะ JPG และ PNG ไม่เกิน 5 MB ตรวจชนิดจากเนื้อไฟล์ เปลี่ยนภาพแล้วลบไฟล์เดิม
       x-requirements: [P5-FR01.09, DR-02, CON-05]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
         required: true
@@ -600,7 +603,7 @@ paths:
       summary: ลบโปสเตอร์กิจกรรม
       x-requirements: [P5-FR01.09, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "204": { description: ลบแล้ว }
@@ -643,6 +646,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`PERSONAL_DATA_DELETED` ข้อมูลรายบุคคลของกิจกรรมถูกลบตามระยะเก็บรักษาแล้ว"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: PERSONAL_DATA_DELETED, message: ข้อมูลรายบุคคลของกิจกรรมนี้ถูกลบตามระยะเก็บรักษาแล้ว }
 
   /api/v1/activities/{id}/pin:
     put:
@@ -652,7 +661,7 @@ paths:
       description: ปักหมุดเฉพาะในบัญชีของตน คนอื่นไม่เห็น ปักซ้ำได้ผลเดิม (P5-FR02.08)
       x-requirements: [P5-FR02.08]
       x-roles: [นักศึกษา]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "204": { description: ปักหมุดแล้ว }
@@ -666,7 +675,7 @@ paths:
       description: เลิกปักหมุดในบัญชีของตน ถ้ายังไม่ได้ปักก็ตอบ 204 เช่นกัน (P5-FR02.08)
       x-requirements: [P5-FR02.08]
       x-roles: [นักศึกษา]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "204": { description: เลิกปักหมุดแล้ว }
@@ -682,7 +691,7 @@ paths:
       description: ส่งเฉพาะรหัสอ้างอิง ชื่อ และเวลาลงทะเบียน (DR-01, DR-02) · หน้ารายชื่อต้องผ่าน P5-N03
       x-requirements: [P5-FR02.02, DR-02, P5-N03]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -817,7 +826,7 @@ paths:
       summary: ประวัติแก้ไขการเข้าร่วมและชั่วโมงของกิจกรรม
       x-requirements: [P5-FR03.03, P5-N02.02, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม), ผู้บันทึกการเข้าร่วม (ได้รับมอบหมาย)]
-      x-status: planned
+      x-status: implemented
       parameters:
         - { $ref: "#/components/parameters/ActivityId" }
         - { name: studentRef, in: query, required: false, schema: { type: string } }
@@ -994,7 +1003,7 @@ paths:
       description: |
         1 แถวต่อวันกิจกรรมที่ลงทะเบียน `totalHours` รวมเฉพาะแถว `verified` (P5-FR03.04, P5-FR03.05)
         แถวรอตรวจสอบแสดงแยกและนับใน `pendingCount` (P5-FR03.06) กิจกรรมไม่นับชั่วโมงแสดงด้วย `countsHours=false` (P5-FR03.10)
-        `from` และ `to` เลือกช่วงวันที่ ค่าเริ่มต้นเป็นภาคการศึกษาปัจจุบันตาม IF01 (P5-FR05.03 · planned)
+        `from` และ `to` เลือกช่วงวันที่ ค่าเริ่มต้นเป็นภาคการศึกษาปัจจุบันตาม IF01 (P5-FR05.03)
         โค้ดต้นแบบวาง route นี้ในโมดูล attendance
       x-requirements: [P5-FR03.04, P5-FR03.05, P5-FR03.06, P5-FR03.10, P5-FR05.02, P5-FR05.03, P5-FR05.05, DR-02]
       x-roles: [นักศึกษา]
@@ -1008,6 +1017,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MyHours" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
@@ -1019,7 +1029,7 @@ paths:
       description: ส่งกลับช่วงวันที่ที่ใช้รวมยอดเสมอ เพื่อแสดงบนหน้าสรุป (P5-FR05.03) · ไม่ใช้ตัดสินสิทธิ์ Activity Transcript (BRL-11)
       x-requirements: [P5-FR05.03, P5-FR05.05, BRL-11, DR-02]
       x-roles: [ผู้จัดกิจกรรม]
-      x-status: planned
+      x-status: implemented
       parameters:
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
         - { name: to, in: query, required: false, schema: { type: string, format: date } }
@@ -1029,6 +1039,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HoursSummary" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
@@ -1040,7 +1051,7 @@ paths:
       summary: ไฟล์หลักฐานของกิจกรรม
       x-requirements: [P5-FR06.01, P5-CFR02.03]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -1058,7 +1069,7 @@ paths:
       description: รับเฉพาะ PDF, JPG และ PNG ไม่เกิน 20 MB (P5-CFR02.01) ตรวจชนิดจากเนื้อไฟล์ แล้วเก็บในพื้นที่ส่วนตัวนอก webroot (CON-05, P5-N05.02)
       x-requirements: [P5-FR06.01, P5-CFR02.01, P5-CFR02.02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
         required: true
@@ -1076,6 +1087,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/EvidenceFile" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1100,7 +1112,7 @@ paths:
       description: ตรวจสิทธิ์ทุกครั้งแม้เปิดผ่านลิงก์โดยตรง ไม่มี URL สาธารณะของไฟล์ (P5-CFR02.03)
       x-requirements: [P5-CFR02.03, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/FileId" }]
       responses:
         "200":
@@ -1122,7 +1134,7 @@ paths:
       summary: รายงานทุกรุ่นของกิจกรรม
       x-requirements: [P5-FR06.02, P5-FR06.04]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -1140,7 +1152,7 @@ paths:
       description: บันทึก snapshot ข้อมูลรวมเป็น JSON พร้อมเวลาข้อมูลและ checksum รุ่นใหม่เริ่มที่ `draft` เสมอ รุ่นเดิมไม่เปลี่ยน (ADR-03)
       x-requirements: [P5-FR06.04, P5-FR06.06, BRL-10]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       requestBody:
         required: false
@@ -1161,6 +1173,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`PERSONAL_DATA_DELETED` ข้อมูลรายบุคคลของกิจกรรมถูกลบตามระยะเก็บรักษาแล้ว"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: PERSONAL_DATA_DELETED, message: ข้อมูลรายบุคคลของกิจกรรมนี้ถูกลบตามระยะเก็บรักษาแล้ว }
 
   /api/v1/reports/{reportId}:
     get:
@@ -1170,7 +1188,7 @@ paths:
       description: หน้าพิมพ์ (P5-CFR03.03) เป็นหน้าเว็บที่อ่านข้อมูลจาก endpoint นี้
       x-requirements: [P5-FR06.02, P5-CFR03.03, DR-06]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ReportId" }]
       responses:
         "200":
@@ -1190,7 +1208,7 @@ paths:
       description: ร่าง → ตรวจรับรองแล้ว เก็บผู้รับรองและเวลา (SRS 3.5 ตารางสถานะ)
       x-requirements: [P5-FR06.02, BRL-10]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ReportId" }]
       responses:
         "200":
@@ -1216,7 +1234,7 @@ paths:
       description: มีข้อมูลกิจกรรม จำนวนผู้ลงทะเบียน จำนวนผู้เข้าร่วม ชั่วโมง จำนวนผู้ตอบ Reflection ข้อความสรุป Reflection ที่ผู้จัดเขียน ผลตามเป้าหมาย ข้อเสนอปรับปรุง และรายการหลักฐาน (P5-CFR03.01) ช่องที่ยังไม่บันทึกพิมพ์ว่าไม่มีข้อมูล พิมพ์เวลาข้อมูล รุ่น และสถานะบนรายงาน ส่งออกได้ทุกสถานะ ไม่มีคำตอบรายบุคคล (DR-06)
       x-requirements: [P5-CFR03.01, DR-06]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ReportId" }]
       responses:
         "200":
@@ -1238,7 +1256,7 @@ paths:
         สร้างจากข้อมูลปัจจุบันของกิจกรรมในรายงานนี้และพิมพ์เวลาส่งออกไว้ เพราะ snapshot ไม่เก็บรายชื่อ (ADR-03) ตัวเลขจึงอาจต่างจาก PDF ของรุ่นที่รับรองไปก่อน
       x-requirements: [P5-CFR03.02, DR-06]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ReportId" }]
       responses:
         "200":
@@ -1249,6 +1267,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`PERSONAL_DATA_DELETED` ข้อมูลรายบุคคลของกิจกรรมถูกลบตามระยะเก็บรักษาแล้ว"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: PERSONAL_DATA_DELETED, message: ข้อมูลรายบุคคลของกิจกรรมนี้ถูกลบตามระยะเก็บรักษาแล้ว }
 
   /api/v1/reports/{reportId}/export:
     post:
@@ -1273,7 +1297,7 @@ paths:
         scope ของ key สำหรับอัปโหลดไฟล์ยังรอทีม P1+P2 ยืนยัน (TBD-02)
       x-requirements: [P5-FR06.03, P5-FR06.05, DR-03, BRL-10, SI-03]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ReportId" }]
       requestBody:
         required: false
@@ -1289,6 +1313,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/EvidencePackRef" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1322,7 +1347,7 @@ paths:
         - apiKey: []
       x-requirements: [P5-FR06.03, P5-FR03.10, P5-CFR01.05, DR-03, SI-03, CON-04]
       x-roles: [ระบบคู่เชื่อม P1+P2]
-      x-status: planned
+      x-status: implemented
       parameters:
         - { name: academic_year_id, in: query, required: false, description: กรองตาม period ค่าเริ่มต้นปีการศึกษาปัจจุบันตาม IF01, schema: { type: string }, example: AY2569 }
         - { name: term_id, in: query, required: false, schema: { type: string } }
@@ -1382,7 +1407,7 @@ paths:
         - session: []
       x-requirements: [P5-FR06.03, DR-03, SI-03, DEP-04]
       x-roles: [ระบบคู่เชื่อม P1+P2, ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters:
         - { name: batchId, in: path, required: true, schema: { type: string }, description: batch_id ของ Envelope }
       responses:
@@ -1408,7 +1433,7 @@ paths:
         รายงานรุ่นที่รับรองแล้วคงอยู่เพราะ snapshot มีแต่ข้อมูลรวม (ADR-03) · ลบได้เมื่อครบ 4 ปีหลังวันสุดท้ายของกิจกรรม
       x-requirements: [DR-04, DR-02]
       x-roles: [ผู้จัดกิจกรรม (เจ้าของกิจกรรม)]
-      x-status: planned
+      x-status: implemented
       parameters: [{ $ref: "#/components/parameters/ActivityId" }]
       responses:
         "200":
@@ -1570,6 +1595,7 @@ components:
             - REPORT_NOT_CERTIFIED
             - EXPORT_FAILED
             - RETENTION_NOT_DUE
+            - PERSONAL_DATA_DELETED
             - INTERNAL_ERROR
         message: { type: string, description: ข้อความภาษาไทยสำหรับแสดงผู้ใช้ }
         errors:
@@ -1601,7 +1627,8 @@ components:
         ref: { type: string }
         displayName: { type: string }
         role: { $ref: "#/components/schemas/Role" }
-        privacyNoticeAcknowledged: { type: boolean, description: กดรับทราบประกาศรุ่นปัจจุบันแล้วหรือยัง (DR-07) }
+        privacyNoticeAcknowledged: { type: boolean, description: กดรับทราบประกาศรุ่นปัจจุบันแล้วหรือยัง มีเฉพาะใน /auth/me (DR-07) }
+        canImport: { type: boolean, description: มีสิทธิ์นำเข้าข้อมูลอ้างอิงหรือไม่ มีเฉพาะใน /auth/me ให้สิทธิ์ด้วยสคริปต์จนกว่า TBD-01 จะได้ข้อยุติ }
 
     PrivacyNotice:
       type: object
@@ -1638,7 +1665,7 @@ components:
 
     Reference:
       type: object
-      required: [version, activityTypes, plos, courses]
+      required: [version, activityTypes, plos, courses, terms]
       properties:
         version: { type: string, description: รุ่นข้อมูลอ้างอิง PLO/CLO ที่ใช้อยู่, example: "2569.2" }
         activityTypes:
@@ -1661,6 +1688,17 @@ components:
               code: { type: string, example: ENGSE203 }
               label: { type: string }
               clos: { type: array, items: { $ref: "#/components/schemas/CodeLabel" } }
+        terms:
+          type: array
+          description: ภาคการศึกษาจาก IF01 เรียงตามวันเริ่ม ใช้เลือกช่วงรวมชั่วโมง (P5-FR05.03)
+          items:
+            type: object
+            required: [academicYear, term, startsOn, endsOn]
+            properties:
+              academicYear: { type: string, example: AY2569 }
+              term: { type: string, example: "2" }
+              startsOn: { type: string, format: date }
+              endsOn: { type: string, format: date }
 
     CodeLabel:
       type: object
@@ -1697,7 +1735,7 @@ components:
       properties:
         name: { type: string, minLength: 1 }
         goal: { type: string, minLength: 1 }
-        description: { type: [string, "null"], maxLength: 5000, description: คำอธิบายหรือกำหนดการโดยละเอียด ไม่รับ HTML (P5-FR01.01 · planned) }
+        description: { type: [string, "null"], maxLength: 5000, description: คำอธิบายหรือกำหนดการโดยละเอียด ไม่รับ HTML (P5-FR01.01) }
         activityType: { $ref: "#/components/schemas/ActivityType" }
         location: { type: string, minLength: 1 }
         needsApproval: { type: boolean }
@@ -1730,6 +1768,12 @@ components:
         registeredCount: { type: integer }
         pendingCount: { type: integer, description: จำนวนแถว (ผู้ลงทะเบียน × วันกิจกรรม) ที่ยังรอตรวจสอบ }
         pinned: { type: boolean, description: นักศึกษาคนนี้ปักหมุดไว้ (P5-FR02.08) มีเฉพาะเมื่อผู้เรียกเป็นนักศึกษา }
+        latestReport:
+          type: [object, "null"]
+          description: รายงานรุ่นล่าสุด null = ยังไม่มี มีเฉพาะกิจกรรมที่ผู้เรียกรับผิดชอบ (หน้า SC-05)
+          properties:
+            version: { type: integer }
+            status: { $ref: "#/components/schemas/ReportStatus" }
 
     ActivityDetail:
       type: object
@@ -1740,8 +1784,9 @@ components:
         organizerName: { type: string }
         name: { type: string }
         goal: { type: string }
-        description: { type: [string, "null"], description: คำอธิบายหรือกำหนดการโดยละเอียด (planned) }
-        posterAlt: { type: [string, "null"], description: "ข้อความอธิบายโปสเตอร์ null = ไม่มีโปสเตอร์ ภาพอยู่ที่ /activities/{id}/poster (P5-FR01.09 · planned)" }
+        description: { type: [string, "null"], description: คำอธิบายหรือกำหนดการโดยละเอียด }
+        posterAlt: { type: [string, "null"], description: "ข้อความอธิบายโปสเตอร์ null = ไม่มีโปสเตอร์ ภาพอยู่ที่ /activities/{id}/poster (P5-FR01.09)" }
+        personalDataDeletedAt: { type: [string, "null"], format: date-time, description: เวลาที่ลบข้อมูลรายบุคคลตามระยะเก็บรักษา null = ยังไม่ลบ (DR-04) }
         activityType: { $ref: "#/components/schemas/ActivityType" }
         location: { type: string }
         needsApproval: { type: boolean }
@@ -1807,14 +1852,16 @@ components:
 
     AttendanceChange:
       type: object
-      required: [studentRef, day, old, new, reason, changedBy, changedAt]
+      required: [studentRef, displayName, day, old, new, reason, changedBy, changedByName, changedAt]
       properties:
         studentRef: { type: string }
+        displayName: { type: string }
         day: { type: string, format: date }
         old: { $ref: "#/components/schemas/AttendanceValue" }
         new: { $ref: "#/components/schemas/AttendanceValue" }
         reason: { type: string }
         changedBy: { type: string }
+        changedByName: { type: string }
         changedAt: { type: string, format: date-time }
 
     AttendanceValue:
@@ -1827,11 +1874,11 @@ components:
 
     MyHours:
       type: object
-      required: [totalHours, pendingCount, rows]
+      required: [from, to, totalHours, pendingCount, rows]
       properties:
         totalHours: { type: integer, description: รวมเฉพาะแถว verified ของกิจกรรมที่นับชั่วโมง }
         pendingCount: { type: integer }
-        from: { type: string, format: date, description: ช่วงที่ใช้รวมยอด (planned) }
+        from: { type: string, format: date, description: ช่วงที่ใช้รวมยอด }
         to: { type: string, format: date }
         rows:
           type: array
@@ -1862,7 +1909,7 @@ components:
             properties:
               studentRef: { type: string }
               displayName: { type: string }
-              verifiedHours: { type: integer }
+              verifiedHours: { type: [integer, "null"], description: null = ยังไม่มีรายการที่ตรวจสอบแล้ว (P5-FR05.05) }
               pendingCount: { type: integer }
 
     ReflectionSetup:
@@ -1952,11 +1999,21 @@ components:
         status: { $ref: "#/components/schemas/ReportStatus" }
         dataAsOf: { type: string, format: date-time, description: เวลาของข้อมูลใน snapshot พิมพ์บนรายงาน }
         checksum: { type: string, description: SHA-256 ของ snapshot }
-        snapshot: { type: object, additionalProperties: true, description: ข้อมูลรวมที่ใช้สร้าง PDF หน้าพิมพ์ และ IF05 ไม่มีข้อมูลรายบุคคล (ADR-03) }
+        snapshot: { type: object, additionalProperties: true, description: period activity totals outcome และ evidence เป็นข้อมูลรวมที่ใช้สร้าง PDF หน้าพิมพ์ และ IF05 ไม่มีข้อมูลรายบุคคล (ADR-03) }
         certifiedBy: { type: [string, "null"] }
+        certifiedByName: { type: [string, "null"] }
         certifiedAt: { type: [string, "null"], format: date-time }
         exportedAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+        pack:
+          type: [object, "null"]
+          description: การส่งออก IF05 ของรุ่นนี้ null = ยังไม่เคยส่งออก
+          required: [batchId, channel, status, lastError]
+          properties:
+            batchId: { type: string }
+            channel: { type: string, enum: [push, file] }
+            status: { type: string, enum: [pending, sent, failed] }
+            lastError: { type: [string, "null"], description: เหตุผลที่ส่งไม่สำเร็จครั้งล่าสุด (P5-FR06.05) }
 
     EvidencePackRef:
       type: object
@@ -2084,7 +2141,11 @@ components:
       required: [import_batch_id, status, accepted_count, rejected_count]
       properties:
         import_batch_id: { type: string }
-        status: { type: string, enum: [preview, committed, rejected] }
+        batch_id: { type: string, description: "ฟิลด์ batch_id, source_system, interface_id, received_at และ sample เป็นส่วนที่ P5 เพิ่ม" }
+        source_system: { type: string }
+        interface_id: { type: string }
+        received_at: { type: string, format: date-time }
+        status: { type: string, enum: [preview, committed, rejected], description: "P5 ตอบ preview แม้มีรายการผิด ให้ดู rejected_count ถ้ามากกว่า 0 ยืนยันไม่ได้" }
         accepted_count: { type: integer }
         rejected_count: { type: integer }
         checksum: { type: string, description: ผู้รับคำนวณจาก canonical JSON เอง }
@@ -2097,7 +2158,7 @@ components:
               row: { type: integer }
               field: { type: string }
               message: { type: string }
-        sample: { type: array, maxItems: 20, items: { type: object, additionalProperties: true }, description: "ตัวอย่าง records[].data ก่อนยืนยัน (P5-CFR01.02)" }
+        sample: { type: array, maxItems: 20, items: { type: object, additionalProperties: true }, description: "ตัวอย่าง 20 รายการแรกก่อนยืนยัน มี kind, code, version, label, parent_code, valid_from, valid_to (P5-CFR01.02)" }
 
     PurgeResult:
       type: object

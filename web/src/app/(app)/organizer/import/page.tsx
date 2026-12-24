@@ -132,7 +132,8 @@ function RowErrors({ errors }: { errors: PartnerRowError[] }) {
 }
 
 function Receipt({ r, busy, onCommit }: { r: ImportReceipt; busy: boolean; onCommit: () => void }) {
-  const [tone, label] = STATUS[r.status];
+  const failed = r.rejected_count > 0; // one bad row blocks the whole pack
+  const [tone, label] = STATUS[failed ? "rejected" : r.status];
   return (
     <Card className="p-5">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
@@ -141,7 +142,7 @@ function Receipt({ r, busy, onCommit }: { r: ImportReceipt; busy: boolean; onCom
           <p className="break-all text-muted-foreground">{r.interface_id} · {r.source_system} · {r.batch_id}</p>
           <p className="text-muted-foreground">รับเข้าเมื่อ {formatDateTime(r.received_at)}{r.committed_at && ` · นำเข้าเมื่อ ${formatDateTime(r.committed_at)}`}</p>
         </div>
-        {r.status === "preview" && <Button onClick={onCommit} disabled={busy}>{busy ? "กำลังนำเข้า…" : `ยืนยันนำเข้า ${r.accepted_count} รายการ`}</Button>}
+        {r.status === "preview" && !failed && <Button onClick={onCommit} disabled={busy}>{busy ? "กำลังนำเข้า…" : `ยืนยันนำเข้า ${r.accepted_count} รายการ`}</Button>}
       </div>
       <p className="mb-3 text-sm">ผ่าน <b>{r.accepted_count}</b> รายการ · ต้องแก้ไข <b>{r.rejected_count}</b> รายการ</p>
       {r.errors.length > 0 && <Alert tone="no" className="mb-4" title="แก้ไขไฟล์ต้นทางให้ครบก่อน จึงนำเข้าได้"><RowErrors errors={r.errors} /></Alert>}

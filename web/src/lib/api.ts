@@ -115,7 +115,7 @@ const thaiDay = new Intl.DateTimeFormat("th-TH", { weekday: "short", day: "numer
 export const formatDate = (iso: string) => thaiDate.format(new Date(`${iso}T00:00:00Z`));
 export const formatDateTime = (iso: string) => thaiDateTime.format(new Date(iso));
 export const formatDayLong = (iso: string) => thaiDay.format(new Date(`${iso}T00:00:00Z`));
-export const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+export const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 export function formatRange(first: string | null, last: string | null) {
   if (!first) return "—";
   return first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last!)}`;

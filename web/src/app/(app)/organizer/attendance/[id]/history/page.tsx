@@ -52,7 +52,7 @@ export default function AttendanceHistoryPage() {
               <tbody>
                 {shown.map((r) => (
                   <tr key={`${r.studentRef}${r.day}${r.changedAt}`} className="border-b align-top last:border-0">
-                    <td className="py-2"><span><b className="font-medium">{r.displayName}</b><br /><span className="text-muted-foreground">{r.studentRef}</span></span></td>
+                    <td className="py-2"><span className="text-left"><b className="font-medium">{r.displayName}</b><br /><span className="text-muted-foreground">{r.studentRef}</span></span></td>
                     <td className="py-2" data-label="วันกิจกรรม">{formatDate(r.day)}</td>
                     <td className="py-2" data-label="ค่าเดิม"><span className="min-w-0">{value(r.old)}</span></td>
                     <td className="py-2" data-label="ค่าใหม่"><span className="min-w-0">{value(r.new)}</span></td>
