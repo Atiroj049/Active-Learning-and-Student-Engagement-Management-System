@@ -29,12 +29,12 @@ export async function envelopeFromFile(file: { originalname: string; buffer: Buf
 async function cells({ originalname, buffer }: { originalname: string; buffer: Buffer }): Promise<string[][]> {
   if (/\.csv$/i.test(originalname)) {
     const rows = parseCsv(buffer.toString('utf8').replace(/^\uFEFF/, ''));
-    if (!rows) throw unreadable('อ่านไฟล์ CSV ไม่ได้ ตรวจเครื่องหมายคำพูดในไฟล์');
+    if (!rows) throw unreadable('อ่านไฟล์ .csv ไม่ได้ ตรวจเครื่องหมายคำพูดในไฟล์');
     return rows;
   }
-  if (!/\.xlsx$/i.test(originalname)) throw unreadable('รับเฉพาะไฟล์ CSV หรือ XLSX');
+  if (!/\.xlsx$/i.test(originalname)) throw unreadable('รองรับเฉพาะไฟล์ .csv, .xlsx หรือ .json');
   // shortcut: a tiny XLSX can unpack to a huge sheet; only accounts with the import right reach this
-  const sheet = await readSheet(buffer).catch(() => { throw unreadable('อ่านไฟล์ XLSX ไม่ได้'); });
+  const sheet = await readSheet(buffer).catch(() => { throw unreadable('อ่านไฟล์ .xlsx ไม่ได้'); });
   return sheet.map((row) => row.map((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v === null ? '' : String(v).trim())));
 }
 

@@ -150,7 +150,7 @@ function CreateForm({ activityId, busy, onCancel, onCreate }: { activityId: numb
         )}
       </fieldset>
       {chosen.length > 0 && (
-        <label className="flex items-start gap-2 rounded-md border p-3">
+        <label className="flex items-start gap-2 rounded-2xl border p-3">
           <input type="checkbox" className="mt-1" checked={clean} onChange={(e) => { setClean(e.target.checked); setError(""); }} />
           <span>ไฟล์ที่เลือกไม่มีชื่อ รหัส ใบหน้าที่ระบุตัวได้ หรือข้อมูลส่วนบุคคลอื่นของนักศึกษา เพราะไฟล์จะส่งให้ P1+P2 ด้วย</span>
         </label>

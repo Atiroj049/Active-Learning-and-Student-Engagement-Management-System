@@ -13,6 +13,7 @@ import { api, formatDate, formatDateTime, formatSize, type ImportReceipt, type P
 import { selectClass } from "@/lib/utils";
 
 const MAX_MB = 10; // same as the API, which decides
+const TYPES = ".csv, .xlsx หรือ .json";
 const KIND: Record<string, string> = { programme: "หลักสูตร", term: "ภาคการศึกษา", course: "รายวิชา", improvement: "ข้อเสนอปรับปรุง" };
 const STATUS = { preview: ["warn", "รอยืนยัน"], committed: ["ok", "นำเข้าแล้ว"], rejected: ["no", "มีข้อผิดพลาด"] } as const;
 type PartnerFailure = { message?: string; errors?: PartnerRowError[] };
@@ -43,18 +44,22 @@ export default function ImportPage() {
   }
 
   function choose(f: File | null) {
-    const tooLarge = !!f && f.size > MAX_MB * 1024 * 1024;
-    setFailure(tooLarge ? { message: `ไฟล์นำเข้าต้องไม่เกิน ${MAX_MB} MB` } : null);
-    setFile(tooLarge ? null : f);
-    if (tooLarge) input.current!.value = "";
+    const why = !f ? "" : !/\.(csv|xlsx|json)$/i.test(f.name) ? `รองรับเฉพาะไฟล์ ${TYPES}` : f.size > MAX_MB * 1024 * 1024 ? `ไฟล์นำเข้าต้องไม่เกิน ${MAX_MB} MB` : "";
+    setFailure(why ? { message: why } : null);
+    setFile(why ? null : f);
+    if (why) input.current!.value = "";
   }
 
   async function check(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return setFailure({ message: "กรุณาเลือกไฟล์ก่อน" });
+    if (!file) return setFailure({ message: `กรุณาเลือกไฟล์ก่อน (${TYPES})` });
     setReceipt(null);
     // A JSON pack is already an envelope and names its own interface
-    if (/\.json$/i.test(file.name)) return run("/import-batches", { method: "POST", body: (await file.text()).replace(/^\uFEFF/, "") });
+    if (/\.json$/i.test(file.name)) {
+      const body = (await file.text()).replace(/^\uFEFF/, "");
+      try { JSON.parse(body); } catch { return setFailure({ message: "อ่านไฟล์ .json ไม่ได้ ต้องเป็นชุดข้อมูล JSON ที่ถูกต้อง" }); }
+      return run("/import-batches", { method: "POST", body });
+    }
     const form = new FormData();
     form.append("interface_id", interfaceId);
     form.append("mapping_profile_id", "p5-reference-v1");
@@ -81,7 +86,7 @@ export default function ImportPage() {
           <form onSubmit={check} className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold">ตรวจไฟล์</h2>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="interface">ประเภทข้อมูล (ใช้กับ CSV และ XLSX)</Label>
+              <Label htmlFor="interface">ประเภทข้อมูล (ใช้กับไฟล์ .csv และ .xlsx ส่วนไฟล์ .json ระบุไว้ในไฟล์แล้ว)</Label>
               <select id="interface" className={selectClass} value={interfaceId} onChange={(e) => setInterfaceId(e.target.value)}>
                 <option value="IF01">IF01 · หลักสูตร ภาคการศึกษา รายวิชา PLO และ CLO</option>
                 <option value="IF09">IF09 · ข้อเสนอปรับปรุง</option>
@@ -90,10 +95,10 @@ export default function ImportPage() {
             <div className="flex flex-col gap-1.5">
               <FileButton ref={input} id="file" accept=".csv,.xlsx,.json" describedBy="file-name file-hint" disabled={busy} onChoose={choose}>เลือกไฟล์</FileButton>
               <p id="file-name" className="break-words text-sm">{file ? `${file.name} (${formatSize(file.size)})` : "ยังไม่ได้เลือกไฟล์"}</p>
-              <p id="file-hint" className="text-sm text-muted-foreground">CSV, XLSX หรือชุดข้อมูล JSON ไม่เกิน {MAX_MB} MB</p>
+              <p id="file-hint" className="text-sm text-muted-foreground">รองรับไฟล์ {TYPES} (ชุดข้อมูล JSON) ไม่เกิน {MAX_MB} MB</p>
             </div>
             <details className="text-sm">
-              <summary className="cursor-pointer underline">คอลัมน์ที่ต้องมีใน CSV และ XLSX</summary>
+              <summary className="cursor-pointer underline">คอลัมน์ที่ต้องมีในไฟล์ .csv และ .xlsx</summary>
               <p className="mt-1 break-words font-mono text-[13px]">source_record_id, source_record_version, kind, code, version, label, parent_code, valid_from, valid_to</p>
             </details>
             <Button type="submit" disabled={busy} className="self-start">{busy ? "กำลังตรวจ…" : "ตรวจข้อมูล"}</Button>

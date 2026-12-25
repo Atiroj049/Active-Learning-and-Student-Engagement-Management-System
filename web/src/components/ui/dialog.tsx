@@ -12,7 +12,7 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby={titleId}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border bg-card p-5 text-card-foreground shadow-lg backdrop:bg-black/50">
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[20px] bg-card p-5 text-card-foreground shadow-lg backdrop:bg-black/50">
       <h2 id={titleId} className="mb-3 text-lg font-semibold">{title}</h2>
       {open && children}
     </dialog>

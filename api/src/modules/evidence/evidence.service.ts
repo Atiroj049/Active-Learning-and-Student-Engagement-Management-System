@@ -44,7 +44,7 @@ export class EvidenceService {
       if (note.length > 200) throw invalid('note', 'ไม่เกิน 200 ตัวอักษร');
       const bytes = await readFile(file.path);
       const type = FILE_TYPES.find((t) => startsWith(bytes, t.magic) && t.ext.test(name));
-      if (!type) throw new HttpError(415, 'รับเฉพาะ PDF, JPG และ PNG และนามสกุลไฟล์ต้องตรงกับเนื้อไฟล์', undefined, 'FILE_TYPE_NOT_ALLOWED');
+      if (!type) throw new HttpError(415, 'รองรับเฉพาะไฟล์ .pdf, .jpg, .jpeg หรือ .png และนามสกุลไฟล์ต้องตรงกับเนื้อไฟล์', undefined, 'FILE_TYPE_NOT_ALLOWED');
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       await rename(file.path, stored);
       return await this.repo.add(activityId, by, { name, note: note || null, storageKey: file.filename, mimeType: type.mimeType, size: file.size, sha256 });

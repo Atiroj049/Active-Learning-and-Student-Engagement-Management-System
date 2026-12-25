@@ -33,7 +33,7 @@ export class PosterService {
     if (!alt || alt.length > 250) errors.alt = 'กรุณาอธิบายภาพ ไม่เกิน 250 ตัวอักษร';
     if (Object.keys(errors).length) throw new HttpError(400, `บันทึกไม่สำเร็จ: มี ${Object.keys(errors).length} ช่องต้องแก้ไข`, errors);
     const type = IMAGES.find((t) => startsWith(bytes!, t.magic));
-    if (!type) throw new HttpError(415, 'รับเฉพาะ JPG และ PNG', undefined, 'FILE_TYPE_NOT_ALLOWED');
+    if (!type) throw new HttpError(415, 'รองรับเฉพาะไฟล์ .jpg, .jpeg หรือ .png', undefined, 'FILE_TYPE_NOT_ALLOWED');
     const key = randomUUID(), file = path.join(this.privateDir, key);
     try {
       await writeFile(file, bytes!, { mode: 0o600 });

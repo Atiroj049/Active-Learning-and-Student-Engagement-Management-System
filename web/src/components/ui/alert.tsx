@@ -10,7 +10,7 @@ const tones = {
 // ok is a polite status; warn/no interrupt (role=alert), as in the wireframe
 export function Alert({ tone, title, children, className }: { tone: keyof typeof tones; title: string; children?: React.ReactNode; className?: string }) {
   return (
-    <div role={tone === "ok" ? "status" : "alert"} className={cn("rounded-lg border p-3 text-sm", tones[tone], className)}>
+    <div role={tone === "ok" ? "status" : "alert"} className={cn("rounded-2xl border p-3 text-sm", tones[tone], className)}>
       <p className="font-semibold">{title}</p>
       {children && <div className="mt-1">{children}</div>}
     </div>

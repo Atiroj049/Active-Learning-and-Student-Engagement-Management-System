@@ -8,10 +8,11 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, formatDate, formatRange, type Activity, type ActivitySummary, type AttendanceRow, type AttendanceSheet } from "@/lib/api";
-import { cn, eticketEnabled, selectClass } from "@/lib/utils";
+import { cn, eticketEnabled, selectClass, textareaClass } from "@/lib/utils";
 
 type Draft = { attended: "" | "yes" | "no"; evidence: string; hours: string; reason: string; editing: boolean; errors: Record<string, string>; saving: boolean };
 
@@ -127,10 +128,10 @@ export default function AttendancePage() {
         </div>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">วันกิจกรรม</legend>
-          <div className="flex flex-wrap overflow-hidden rounded-md border">
+          <div className="flex flex-wrap gap-1 rounded-[22px] bg-secondary p-1">
             {activity?.days.map((d, i) => (
               <button key={d.day} type="button" aria-pressed={d.day === day} onClick={() => go({ activity: activityId, day: d.day })}
-                className={cn("h-10 px-4 text-sm", d.day === day ? "bg-primary text-primary-foreground" : "bg-card hover:bg-secondary")}>
+                className={cn("h-9 rounded-full px-4 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", d.day === day ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-card")}>
                 วันที่ {i + 1} · {formatDate(d.day)}
               </button>
             ))}
@@ -183,12 +184,12 @@ export default function AttendancePage() {
                     const d = drafts[row.studentRef];
                     if (!d) return null;
                     const own = row.studentRef === account.ref; // a recorder never fills their own row (P5-FR03.09)
-                    const open = !own && (row.status === "pending" || d.editing);
+                    const open = !own && row.status === "pending"; // verified rows are edited in the drawer, with a reason
                     const id = (f: string) => `${row.studentRef}-${f}`;
                     const errProps = (f: string) => d.errors[f] ? { "aria-invalid": true, "aria-describedby": id(`${f}-err`) } : {};
                     const Err = ({ f }: { f: string }) => d.errors[f] ? <p id={id(`${f}-err`)} className="mt-1 text-xs text-destructive">{d.errors[f]}</p> : null;
                     return [
-                      <tr key={row.studentRef} className={cn("border-b align-top", d.editing && "bg-secondary/50")}>
+                      <tr key={row.studentRef} className={cn("border-b align-top", d.editing && "bg-accent/60")}>
                         <td className="py-2"><b>{row.displayName}</b><br /><span className="text-muted-foreground">{row.studentRef}</span></td>
                         <td data-label="หลักฐานอ้างอิง" className="py-2 pr-2">
                           {open ? <><Input aria-label={`หลักฐานอ้างอิง ${row.displayName}`} placeholder="เช่น ใบลงชื่อ หน้า 1 ลำดับ 4" value={d.evidence}
@@ -204,7 +205,7 @@ export default function AttendancePage() {
                           <td data-label="ชั่วโมง" className="py-2 pr-2">
                             {open ? <><Input aria-label={`ชั่วโมง ${row.displayName}`} inputMode="numeric" className="w-20" value={d.hours}
                               onChange={(e) => set(row.studentRef, { hours: e.target.value })} {...errProps("hours")} /><Err f="hours" />
-                              {d.editing && <p className="mt-1 text-xs text-muted-foreground">ค่าเดิม {row.hours}</p>}</> : row.hours ?? "—"}
+</> : row.hours ?? "—"}
                           </td>
                         )}
                         <td data-label="สถานะ" className="py-2">
@@ -214,34 +215,19 @@ export default function AttendancePage() {
                         <td className="py-2">
                           {own ? <span className="text-muted-foreground">ให้ผู้จัดหรือผู้บันทึกคนอื่นบันทึกให้คุณ</span> : row.status === "pending" ? (
                             <Button size="sm" onClick={() => saveOne(row)} disabled={d.saving}>บันทึกและยืนยัน<span className="sr-only"> {row.displayName}</span></Button>
-                          ) : d.editing ? <span className="text-muted-foreground">กำลังแก้ไข</span> : (
-                            <Button size="sm" variant="outline" onClick={() => set(row.studentRef, { editing: true })}>แก้ไข<span className="sr-only"> {row.displayName}</span></Button>
+                          ) : (
+                            // stays mounted while the drawer is open, so closing the drawer gives focus back here
+                            <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => setDrafts((all) => ({ ...Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.editing ? { ...v, editing: false } : v])), [row.studentRef]: { ...all[row.studentRef], editing: true } }))}>แก้ไข<span className="sr-only"> {row.displayName}</span></Button>
                           )}
                           <Err f="form" />
                         </td>
                       </tr>,
-                      d.editing && (
-                        <tr key={`${row.studentRef}-edit`} className="border-b bg-secondary/50">
-                          <td colSpan={6} className="p-3">
-                            <Label htmlFor={id("reason")}>เหตุผลการแก้ไข <span className="text-destructive">*</span></Label>
-                            <Input id={id("reason")} className="mt-1.5" placeholder="เช่น ใบลงชื่อระบุออกก่อนเวลา 14:00" value={d.reason}
-                              onChange={(e) => set(row.studentRef, { reason: e.target.value })} {...errProps("reason")} />
-                            <Err f="reason" />
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs text-muted-foreground">ระบบเก็บค่าเดิม ค่าใหม่ เหตุผล ผู้ดำเนินการ และเวลา</p>
-                              <span className="flex gap-2">
-                                <Button size="sm" variant="outline" onClick={() => set(row.studentRef, { ...draftOf(row) })}>ยกเลิก</Button>
-                                <Button size="sm" onClick={() => saveOne(row)} disabled={d.saving}>บันทึกการแก้ไข</Button>
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                      ),
                     ];
                   })}
                 </tbody>
               </table>
             )}
+            <EditDrawer sheet={sheet} drafts={drafts} set={set} reset={(row) => set(row.studentRef, { ...draftOf(row) })} save={saveOne} />
             <div className="mt-4 flex justify-end">
               <Button onClick={saveAllReady} disabled={!ready.length}>บันทึกและยืนยันทุกแถวที่ครบ ({ready.length})</Button>
             </div>
@@ -253,5 +239,58 @@ export default function AttendancePage() {
         </>
       )}
     </>
+  );
+}
+
+function EditDrawer({ sheet, drafts, set, reset, save }: {
+  sheet: AttendanceSheet; drafts: Record<string, Draft>; set: (ref: string, patch: Partial<Draft>) => void;
+  reset: (row: AttendanceRow) => void; save: (row: AttendanceRow) => void;
+}) {
+  const row = sheet.rows.find((r) => drafts[r.studentRef]?.editing);
+  const d = row && drafts[row.studentRef];
+  const id = (f: string) => `${row?.studentRef}-${f}`;
+  const errProps = (f: string) => d?.errors[f] ? { "aria-invalid": true, "aria-describedby": id(`${f}-err`) } : {};
+  const Err = ({ f }: { f: string }) => d?.errors[f] ? <p id={id(`${f}-err`)} className="text-xs text-destructive">{d.errors[f]}</p> : null;
+  return (
+    <Drawer open={!!row} onClose={() => row && reset(row)} title="แก้ไขการเข้าร่วม" sub={row && `${row.displayName} · ${row.studentRef}`}>
+      {row && d && (
+        <form onSubmit={(e) => { e.preventDefault(); save(row); }} className="flex flex-col gap-4">
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">การเข้าร่วม</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
+              {(["yes", "no"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={d.attended === v} onClick={() => set(row.studentRef, { attended: v, ...(v === "no" ? { hours: "0" } : {}) })}
+                  className={cn("h-9 rounded-full text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", d.attended === v ? "bg-primary text-white" : "hover:bg-card")}>
+                  {v === "yes" ? "เข้าร่วม" : "ไม่เข้าร่วม"}
+                </button>
+              ))}
+            </div>
+            <Err f="attended" />
+          </fieldset>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={id("evidence")}>หลักฐานอ้างอิง</Label>
+            <Input id={id("evidence")} value={d.evidence} onChange={(e) => set(row.studentRef, { evidence: e.target.value })} {...errProps("evidence")} />
+            <Err f="evidence" />
+          </div>
+          {sheet.countsHours && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={id("hours")}>ชั่วโมง</Label>
+              <Input id={id("hours")} inputMode="numeric" className="w-28" value={d.hours} onChange={(e) => set(row.studentRef, { hours: e.target.value })} {...errProps("hours")} />
+              <p className="text-xs text-muted-foreground">ค่าเดิม {row.hours} · บันทึกได้ 0 หรือ 1–{sheet.maxHours} ชั่วโมง</p>
+              <Err f="hours" />
+            </div>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={id("reason")}>เหตุผลการแก้ไข <span className="text-destructive">*</span></Label>
+            <textarea id={id("reason")} className={textareaClass} placeholder="เช่น ใบลงชื่อระบุออกก่อนเวลา 14:00" value={d.reason}
+              onChange={(e) => set(row.studentRef, { reason: e.target.value })} {...errProps("reason")} />
+            <Err f="reason" />
+          </div>
+          <Err f="form" />
+          <Button type="submit" disabled={d.saving}>{d.saving ? "กำลังบันทึก…" : "บันทึกการแก้ไข"}</Button>
+          <p className="text-center text-xs text-muted-foreground">ระบบเก็บค่าเดิม ค่าใหม่ เหตุผล ผู้ดำเนินการ และเวลา</p>
+        </form>
+      )}
+    </Drawer>
   );
 }

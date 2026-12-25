@@ -45,6 +45,14 @@ const labelOf = (key: string) => {
   return m ? `วันที่ ${Number(m[1]) + 1} · ${DAY_FIELDS[m[2]] ?? m[2]}` : LABELS[key] ?? key;
 };
 
+// Stepper (18 Dec redesign): every field stays mounted, only the current step shows, and nothing is saved before step 6
+const STEPS = ["ข้อมูลกิจกรรม", "การอนุมัติ", "วันและชั่วโมง", "PLO/CLO", "การรับลงทะเบียน", "ตรวจทานและบันทึก"];
+const stepOf = (key: string) =>
+  /^(needsApproval|approvalRef|unitActivityCode)$/.test(key) ? 1
+    : /^(days|countsHours|hoursCriteriaSource)/.test(key) ? 2
+    : /^(outcomes|plos|clos|courseCode)/.test(key) ? 3
+    : /^(capacity|registrationOpen)$/.test(key) ? 4 : 0;
+
 const Req = () => <span className="text-destructive" aria-hidden> *</span>;
 
 function fromActivity(a: Activity): Form {
@@ -72,7 +80,9 @@ export function ActivityForm({ id }: { id?: string }) {
   const [posterAlt, setPosterAlt] = useState<string | null>(null); // of the saved poster; null = no poster
   const [newPoster, setNewPoster] = useState<{ file: File; url: string; alt: string } | null>(null);
   const [removePoster, setRemovePoster] = useState(false);
+  const [posterRejected, setPosterRejected] = useState("");
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState(0);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -99,8 +109,14 @@ export function ActivityForm({ id }: { id?: string }) {
   const errorText = (k: string) =>
     errors[k] ? <p id={`${fieldId(k)}-err`} className="text-[13px] text-destructive">{errors[k]}</p> : null;
 
+  function go(n: number) {
+    setStep(n);
+    setTimeout(() => document.getElementById("step-title")?.focus());
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (step < STEPS.length - 1) return go(step + 1); // Enter inside a field moves on, it does not save
     const f = form!;
     setErrors({});
     setSummary("");
@@ -147,15 +163,19 @@ export function ActivityForm({ id }: { id?: string }) {
 
   function fail(message: string, fields: Record<string, string> = {}) {
     setErrors(fields);
+    const first = Object.keys(fields)[0];
+    if (first) setStep(stepOf(first));
     setSummary(message);
     setTimeout(() => summaryRef.current?.focus());
   }
 
   function choosePoster(file: File | null) {
     if (newPoster) URL.revokeObjectURL(newPoster.url);
-    const tooLarge = !!file && file.size > POSTER_MAX_MB * 1024 * 1024;
-    setNewPoster(file && !tooLarge ? { file, url: URL.createObjectURL(file), alt: newPoster?.alt ?? "" } : null);
-    setErrors(({ poster: _, ...rest }) => (tooLarge ? { ...rest, poster: `ภาพต้องไม่เกิน ${POSTER_MAX_MB} MB` } : rest));
+    // the API checks the content too; this only catches the obvious cases before the user moves on
+    const why = !file ? "" : !/\.(jpe?g|png)$/i.test(file.name) ? "รองรับเฉพาะไฟล์ .jpg, .jpeg หรือ .png" : file.size > POSTER_MAX_MB * 1024 * 1024 ? `ภาพต้องไม่เกิน ${POSTER_MAX_MB} MB` : "";
+    setNewPoster(file && !why ? { file, url: URL.createObjectURL(file), alt: newPoster?.alt ?? "" } : null);
+    setPosterRejected(why);
+    setErrors(({ poster: _, ...rest }) => (why ? { ...rest, poster: why } : rest));
   }
 
   // An outcome that left the reference data stays selectable on the activity that has it
@@ -180,7 +200,7 @@ export function ActivityForm({ id }: { id?: string }) {
               {Object.keys(errors).map((k) => (
                 <li key={k}>
                   <a href={`#${fieldId(k)}`} className="underline"
-                    onClick={(e) => { e.preventDefault(); document.getElementById(fieldId(k))?.focus(); }}>
+                    onClick={(e) => { e.preventDefault(); setStep(stepOf(k)); setTimeout(() => document.getElementById(fieldId(k))?.focus()); }}>
                     {labelOf(k)}
                   </a>
                 </li>
@@ -190,7 +210,27 @@ export function ActivityForm({ id }: { id?: string }) {
         </div>
       )}
 
+      <ol className="mb-4 grid grid-cols-6 gap-1" aria-label="ขั้นตอน">
+        {STEPS.map((t, i) => {
+          const bad = Object.keys(errors).some((k) => stepOf(k) === i);
+          return (
+            <li key={t}>
+              <button type="button" onClick={() => go(i)} aria-current={i === step ? "step" : undefined}
+                className="group flex w-full flex-col items-center gap-1 rounded-xl py-1 text-center text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold transition-colors duration-150 ${
+                  bad ? "bg-destructive text-white" : i === step ? "bg-primary text-white ring-4 ring-accent" : i < step ? "bg-primary/85 text-white" : "bg-card text-muted-foreground ring-1 ring-input"}`}>
+                  {bad ? "!" : i < step ? "✓" : i + 1}
+                </span>
+                <span className={`hidden sm:block ${i === step ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{t}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <h2 id="step-title" tabIndex={-1} className="mb-3 text-lg font-semibold focus:outline-none">ขั้นที่ {step + 1} จาก {STEPS.length} · {STEPS[step]}</h2>
+
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        <div className={step === 0 ? "contents" : "hidden"}>
         <Card className="flex flex-col gap-4 p-5">
           <fieldset className="contents">
             <legend className="text-lg font-semibold">ข้อมูลกิจกรรม</legend>
@@ -241,7 +281,7 @@ export function ActivityForm({ id }: { id?: string }) {
                 <Button type="button" variant="ghost" onClick={() => setRemovePoster(!removePoster)}>{removePoster ? "ไม่ลบโปสเตอร์" : "ลบโปสเตอร์"}</Button>
               )}
             </div>
-            <p id="poster-hint" className="text-sm text-muted-foreground">JPG หรือ PNG ไม่เกิน {POSTER_MAX_MB} MB จำนวน 1 ภาพ{removePoster && !newPoster && " · ภาพเดิมจะถูกลบเมื่อกดบันทึกกิจกรรม"}</p>
+            <p id="poster-hint" className="text-sm text-muted-foreground">รองรับไฟล์ .jpg, .jpeg หรือ .png ไม่เกิน {POSTER_MAX_MB} MB จำนวน 1 ภาพ{removePoster && !newPoster && " · ภาพเดิมจะถูกลบเมื่อกดบันทึกกิจกรรม"}</p>
             {errorText("poster")}
             {newPoster && (
               <div className="flex flex-col gap-1.5">
@@ -253,6 +293,8 @@ export function ActivityForm({ id }: { id?: string }) {
           </fieldset>
         </Card>
 
+        </div>
+        <div className={step === 1 ? "contents" : "hidden"}>
         <Card className="flex flex-col gap-4 p-5">
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-2 text-lg font-semibold">การอนุมัติ</legend>
@@ -276,6 +318,8 @@ export function ActivityForm({ id }: { id?: string }) {
           </fieldset>
         </Card>
 
+        </div>
+        <div className={step === 2 ? "contents" : "hidden"}>
         <Card className="flex flex-col gap-4 p-5">
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-lg font-semibold">วันกิจกรรมและชั่วโมง</legend>
@@ -339,6 +383,8 @@ export function ActivityForm({ id }: { id?: string }) {
           </fieldset>
         </Card>
 
+        </div>
+        <div className={step === 3 ? "contents" : "hidden"}>
         <Card className="flex flex-col gap-3 p-5">
           <fieldset className="flex flex-col gap-3" id={fieldId("outcomes")} tabIndex={-1}>
             <legend className="mb-2 text-lg font-semibold">ผลลัพธ์การเรียนรู้ (PLO/CLO)</legend>
@@ -371,6 +417,8 @@ export function ActivityForm({ id }: { id?: string }) {
           </fieldset>
         </Card>
 
+        </div>
+        <div className={step === 4 ? "contents" : "hidden"}>
         <Card className="flex flex-col gap-3 p-5">
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-lg font-semibold">การรับลงทะเบียน</legend>
@@ -388,15 +436,45 @@ export function ActivityForm({ id }: { id?: string }) {
           </fieldset>
         </Card>
 
+        </div>
+        <div className={step === 5 ? "contents" : "hidden"}>
+        {posterRejected && !newPoster && (
+          <Alert tone="warn" title={`ภาพโปสเตอร์ที่เลือกไม่ได้ถูกแนบ (${posterRejected})`}>
+            {posterAlt !== null && !removePoster ? "กิจกรรมจะใช้ภาพเดิม" : "กิจกรรมจะบันทึกโดยไม่มีโปสเตอร์"} หากต้องการเปลี่ยนภาพ <button type="button" className="font-semibold underline" onClick={() => go(0)}>กลับไปขั้นที่ 1</button>
+          </Alert>
+        )}
+        <Review form={form} ref={ref} hasPoster={!!newPoster || (posterAlt !== null && !removePoster)} />
         <Card className="p-5 text-sm text-muted-foreground">
           หลังบันทึกแล้ว กำหนดคำถาม Reflection ได้จากหน้า “สรุปผล” และมอบสิทธิ์ผู้บันทึกการเข้าร่วมได้จากปุ่ม “ผู้บันทึก” ในหน้ากิจกรรมของฉัน
         </Card>
 
-        <div className="flex justify-end gap-2">
-          <Link href="/organizer/activities" className={buttonVariants({ variant: "outline" })}>ยกเลิก</Link>
-          <Button type="submit" disabled={saving}>{saving ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}</Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {step > 0 ? <Button type="button" variant="outline" onClick={() => go(step - 1)}>ย้อนกลับ</Button>
+            : <Link href="/organizer/activities" className={buttonVariants({ variant: "outline" })}>ยกเลิก</Link>}
+          <p className="flex-1 text-center text-sm text-muted-foreground">ข้อมูลยังไม่บันทึกจนกว่าจะกด “บันทึกกิจกรรม” ในขั้นที่ 6</p>
+          <Button type="submit" disabled={saving}>{step < STEPS.length - 1 ? `ถัดไป: ${STEPS[step + 1]}` : saving ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}</Button>
         </div>
       </form>
     </div>
+  );
+}
+
+function Review({ form, ref, hasPoster }: { form: Form; ref: Reference | null; hasPoster: boolean }) {
+  const type = ref?.activityTypes.find((t) => t.code === form.activityType)?.label;
+  const rows: [string, string][] = [
+    ["ชื่อกิจกรรม", form.name || "—"], ["ประเภท", type ?? "—"], ["สถานที่", form.location || "—"], ["โปสเตอร์", hasPoster ? "มี" : "ไม่มี"],
+    ["การขออนุมัติ", form.needsApproval ? `ต้องขอ · ${form.approvalRef || "ยังไม่ใส่เลขอ้างอิง"}` : "ไม่ต้องขอ"],
+    ["วันกิจกรรม", `${form.days.length} วัน · ${form.countsHours ? "นับชั่วโมง" : "ไม่นับชั่วโมง"}`],
+    ["PLO/CLO", `PLO ${form.plos.length} ข้อ · CLO ${form.clos.length} ข้อ`],
+    ["การรับลงทะเบียน", `${form.capacity ? `รับ ${form.capacity} คน` : "ไม่จำกัดจำนวน"} · ${form.registrationOpen ? "เปิดรับ" : "ปิดรับ"}`],
+  ];
+  return (
+    <Card className="p-5">
+      <dl className="grid gap-x-6 sm:grid-cols-[180px_1fr]">
+        {rows.map(([k, v]) => <div key={k} className="contents"><dt className="border-t py-2 text-sm text-muted-foreground">{k}</dt><dd className="border-t py-2 text-sm">{v}</dd></div>)}
+      </dl>
+    </Card>
   );
 }

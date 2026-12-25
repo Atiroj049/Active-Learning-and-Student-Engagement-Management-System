@@ -95,7 +95,7 @@ export default function EvidencePage() {
               <div className="flex flex-col gap-1.5">
                 <FileButton ref={input} id="file" name="file" accept=".pdf,.jpg,.jpeg,.png" describedBy="file-hint file-name" disabled={busy} onChoose={choose}>เลือกไฟล์</FileButton>
                 <p id="file-name" className="break-words text-sm">{file ? `${file.name} (${formatSize(file.size)})` : "ยังไม่ได้เลือกไฟล์"}</p>
-                <p id="file-hint" className="text-sm text-muted-foreground">PDF, JPG หรือ PNG ไม่เกิน {MAX_MB} MB ต่อไฟล์ ถ้าชื่อซ้ำ ระบบเก็บเป็นรุ่นถัดไป</p>
+                <p id="file-hint" className="text-sm text-muted-foreground">รองรับไฟล์ .pdf, .jpg, .jpeg หรือ .png ไม่เกิน {MAX_MB} MB ต่อไฟล์ ถ้าชื่อซ้ำ ระบบเก็บเป็นรุ่นถัดไป</p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="note">คำอธิบาย (ไม่บังคับ)</Label>
