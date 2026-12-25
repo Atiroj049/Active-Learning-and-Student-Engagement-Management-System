@@ -1,10 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { SignJWT } from 'jose';
 import { createApp } from '../src/app.js';
 import type { Db } from '../src/db.js';
 import { LocalAccountSource } from '../src/modules/access/local-account-source.js';
-import { TEST_PASSWORD, testDb } from './helpers.js';
+import { TEST_PASSWORD, testDb, testFiles } from './helpers.js';
 
 const SECRET = 'test-secret-at-least-32-characters-long';
 const ORIGIN = 'http://localhost:5175';
@@ -12,7 +12,7 @@ let db: Db;
 let app: ReturnType<typeof createApp>;
 beforeAll(async () => {
   db = await testDb();
-  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: SECRET, webOrigin: ORIGIN });
+  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: SECRET, webOrigin: ORIGIN, ...testFiles });
 });
 afterAll(() => db.end());
 
@@ -46,6 +46,34 @@ describe('POST /api/v1/auth/login', () => {
     const res = await request(app).post('/api/v1/auth/login').set('Origin', 'https://evil.example')
       .send({ ref: '6512345678', password: TEST_PASSWORD });
     expect(res.status).toBe(403);
+  });
+});
+
+describe('login rate limit (SDD table 1, P5-CFR04)', () => {
+  const ref = '6512345679';
+  it('refuses even the right password after 5 wrong ones, for 5 minutes, and only for that ref', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (let i = 0; i < 5; i++) expect((await login({ ref, password: 'nope' })).status).toBe(401);
+      const res = await login({ ref, password: TEST_PASSWORD });
+      expect([res.status, res.body.code]).toEqual([429, 'LOGIN_RATE_LIMITED']);
+      expect((await login({ ref: '6512345678', password: TEST_PASSWORD })).status).toBe(200);
+      vi.setSystemTime(Date.now() + 5 * 60_000 + 1);
+      expect((await login({ ref, password: TEST_PASSWORD })).status).toBe(200);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('starts counting again after a successful login', async () => {
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < 4; i++) expect((await login({ ref, password: 'nope' })).status).toBe(401);
+      expect((await login({ ref, password: TEST_PASSWORD })).status).toBe(200);
+    }
+  });
+
+  it('counts tries sent at the same moment, and treats an unknown ref the same way', async () => {
+    const all = await Promise.all(Array.from({ length: 12 }, () => login({ ref: 'no-such-ref', password: 'nope' })));
+    expect(all.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(all.filter((r) => r.status === 429)).toHaveLength(7);
   });
 });
 

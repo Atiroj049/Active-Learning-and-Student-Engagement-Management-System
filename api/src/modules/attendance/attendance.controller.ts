@@ -11,6 +11,10 @@ export function attendanceRouter(attendance: AttendanceService, eticket: boolean
   router.get('/attendance', async (req, res) => {
     res.json(await attendance.sheet(me(res), Number((req.params as { id?: string }).id), String(req.query.day ?? '')));
   });
+  router.get('/attendance/history', async (req, res) => {
+    const { studentRef } = req.query;
+    res.json(await attendance.history(me(res), Number((req.params as { id?: string }).id), typeof studentRef === 'string' ? studentRef : undefined));
+  });
   router.put('/attendance/:day/:studentRef', async (req, res) => {
     await attendance.record(me(res), Number((req.params as { id?: string }).id), req.params.day, req.params.studentRef, req.body);
     res.json({ saved: true });
@@ -28,11 +32,4 @@ export function attendanceRouter(attendance: AttendanceService, eticket: boolean
     res.json(await attendance.ticket(me(res), Number((req.params as { id?: string }).id)));
   });
   return router;
-}
-
-// Mounted under /api/v1/me
-export function myHoursRouter(attendance: AttendanceService): Router {
-  return Router().get('/hours', requireRole('student'), async (_req, res) => {
-    res.json(await attendance.myHours(me(res)));
-  });
 }

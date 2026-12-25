@@ -16,6 +16,7 @@ export function ActivityCardHead({ a, typeName }: { a: ActivitySummary; typeName
       <div className="flex flex-wrap gap-2">
         <StatusBadge open={a.registrationOpen} full={isFull(a)} />
         <Badge>{typeName}</Badge>
+        {a.pinned && <Badge>★ ปักหมุดไว้</Badge>}
       </div>
       <h3 className="text-lg font-semibold">{a.name}</h3>
       <p className="text-sm text-muted-foreground">

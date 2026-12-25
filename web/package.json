@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 5175",
+    "dev:phone": "next dev -p 5175 --experimental-https",
     "build": "next build",
     "start": "next start -p 5175",
     "typecheck": "tsc --noEmit"

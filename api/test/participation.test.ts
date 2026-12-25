@@ -3,7 +3,7 @@ import request from 'supertest';
 import type { Db } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { LocalAccountSource } from '../src/modules/access/local-account-source.js';
-import { TEST_PASSWORD, testDb } from './helpers.js';
+import { TEST_PASSWORD, testDb, testFiles } from './helpers.js';
 
 const ORIGIN = 'http://localhost:5175';
 const S1 = '6512345678';
@@ -37,7 +37,7 @@ const record = (ref: string, id: number, day: string, student: string, body: obj
 
 beforeAll(async () => {
   db = await testDb();
-  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: 'test-secret-at-least-32-characters-long', webOrigin: ORIGIN, eticket: true });
+  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: 'test-secret-at-least-32-characters-long', webOrigin: ORIGIN, ...testFiles, eticket: true });
 });
 beforeEach(() => db.query('TRUNCATE activities CASCADE'));
 afterAll(() => db.end());
@@ -48,7 +48,7 @@ describe('POST /api/v1/activities/:id/registrations', () => {
     expect((await register(S1, id)).status).toBe(201);
     const again = await register(S1, id);
     expect(again.status).toBe(409);
-    expect(again.body.code).toBe('duplicate');
+    expect(again.body.code).toBe('REGISTRATION_DUPLICATE');
     const got = await get(S1, `/api/v1/activities/${id}`);
     expect(got.body).toMatchObject({ registeredCount: 1, registered: true });
     expect((await get(S2, `/api/v1/activities/${id}`)).body.registered).toBe(false);
@@ -59,25 +59,25 @@ describe('POST /api/v1/activities/:id/registrations', () => {
     await send('T001', 'patch', `/api/v1/activities/${id}/registration`, { open: false });
     const res = await register(S1, id);
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe('closed');
+    expect(res.body.code).toBe('REGISTRATION_CLOSED');
   });
 
   it('never goes over capacity, even when requests arrive together (FR02.07, ADR-02)', async () => {
     const id = await activity({ capacity: 1 });
     const results = await Promise.all([register(S1, id), register(S2, id)]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
-    expect(results.find((r) => r.status === 409)!.body.code).toBe('full');
+    expect(results.find((r) => r.status === 409)!.body.code).toBe('REGISTRATION_FULL');
     expect((await get(S1, `/api/v1/activities/${id}`)).body.registeredCount).toBe(1);
   });
 
   it('refuses when the student record cannot be found (FR02.05)', async () => {
     const id = await activity();
     await as(S2);
-    await db.query('DELETE FROM accounts WHERE ref = $1', [S2]); // signed in, then removed by a re-import
+    await db.query(`UPDATE accounts SET role = 'recorder' WHERE ref = $1`, [S2]); // signed in, then changed by a re-import
     const res = await register(S2, id);
     expect(res.status).toBe(422);
-    expect(res.body.code).toBe('student_not_found');
-    await db.query(`INSERT INTO accounts (ref, display_name, role, password_hash) SELECT $1, 'สมหญิง ขยัน', 'student', password_hash FROM accounts WHERE ref = $2`, [S2, S1]);
+    expect(res.body.code).toBe('STUDENT_NOT_FOUND');
+    await db.query(`UPDATE accounts SET role = 'student' WHERE ref = $1`, [S2]);
   });
 
   it('lets only students register, and 404s an unknown activity', async () => {
@@ -145,6 +145,7 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     const noReason = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4 });
     expect(noReason.status).toBe(400);
     expect(noReason.body.errors.reason).toBeTruthy();
+    expect(noReason.body.code).toBe('REASON_REQUIRED');
     const tooLong = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4, reason: 'ก'.repeat(501) });
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.errors.reason).toBe('ไม่เกิน 500 ตัวอักษร');
@@ -182,6 +183,55 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     expect((await get('T001', `/api/v1/activities/${id}/attendance?day=2027-01-17`)).body.rows[0].hours).toBe(3);
   });
 
+  it('refuses a capacity below the number already registered, and leaves the activity as it was', async () => {
+    const id = await activity({ capacity: 5 });
+    await register(S1, id);
+    await register(S2, id);
+    const act = (await get('T001', `/api/v1/activities/${id}`)).body;
+    const res = await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, name: 'ชื่อใหม่', capacity: 1 });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR', errors: { capacity: expect.stringContaining('2 คน') } });
+    expect((await get('T001', `/api/v1/activities/${id}`)).body).toMatchObject({ name: act.name, capacity: 5 });
+    expect((await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, capacity: 2 })).status).toBe(200);
+  });
+
+  it('refuses to lower the hours of a day, or stop counting hours, below what is recorded (P5-FR01.07)', async () => {
+    const id = await activity();
+    await register(S1, id);
+    await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 5 });
+    const act = (await get('T001', `/api/v1/activities/${id}`)).body;
+    const save = (over: object) => send('T001', 'put', `/api/v1/activities/${id}`, { ...act, ...over });
+    const max = (first: number, second = 3) => [act.days[1], act.days[0]].map((d, i) => ({ ...d, maxHours: i ? first : second }));
+
+    const low = await save({ name: 'ชื่อใหม่', days: max(4) });
+    expect(low.status).toBe(400);
+    expect(low.body).toMatchObject({ code: 'VALIDATION_ERROR', errors: { 'days.1.maxHours': expect.stringContaining('5 ชั่วโมง') } });
+    const off = await save({ countsHours: false });
+    expect(off.status).toBe(400);
+    expect(off.body.errors).toEqual({ countsHours: expect.stringContaining('5 ชั่วโมง') });
+    expect((await get('T001', `/api/v1/activities/${id}`)).body).toMatchObject({ name: act.name, countsHours: true, days: act.days });
+
+    expect((await save({ days: max(5, 1) })).status).toBe(200); // down to the recorded hours, and a day with no record
+    await record('T001', id, '2027-01-16', S1, { attended: false, evidence: 'ใบลงชื่อ', hours: 0, reason: 'บันทึกผิดคน' });
+    expect((await save({ countsHours: false })).status).toBe(200);
+  });
+
+  it('refuses hours above a limit that is being lowered at the same moment', async () => {
+    const id = await activity();
+    await register(S1, id);
+    const c = await db.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('UPDATE activities SET updated_at = now() WHERE id = $1', [id]);
+      await c.query("UPDATE activity_days SET max_hours = 2 WHERE activity_id = $1 AND day = '2027-01-16'", [id]);
+      const saving = record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 6 }).then((r) => r);
+      await new Promise((r) => setTimeout(r, 300)); // the save has read the old limit and now waits for this transaction
+      await c.query('COMMIT');
+      expect((await saving).body).toMatchObject({ code: 'VALIDATION_ERROR', errors: { hours: expect.any(String) } });
+    } finally { c.release(); }
+    expect((await get('T001', `/api/v1/activities/${id}/attendance?day=2027-01-16`)).body.rows[0].status).toBe('pending');
+  });
+
   it('counts registrations and pending rows on my activities', async () => {
     const id = await activity();
     await register(S1, id);
@@ -189,6 +239,26 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 6 });
     const list = await get('T001', '/api/v1/activities?mine=1');
     expect(list.body[0]).toMatchObject({ registeredCount: 2, pendingCount: 3 });
+  });
+});
+
+describe('error codes (openapi.yaml)', () => {
+  it('sends the code the design names for each refusal', async () => {
+    const id = await activity();
+    await register(S1, id);
+    const body = { attended: true, evidence: 'ใบลงชื่อ', hours: 3 };
+    await record('T001', id, '2027-01-17', S1, body);
+    const act = (await get('T001', `/api/v1/activities/${id}`)).body;
+    const login = (data: object, origin = ORIGIN) => request(app).post('/api/v1/auth/login').set('Origin', origin).send(data);
+    expect((await request(app).get('/api/v1/activities')).body.code).toBe('UNAUTHENTICATED');
+    expect((await login({ ref: S1, password: 'wrong' })).body.code).toBe('INVALID_CREDENTIALS');
+    expect((await login({}, 'http://evil.example')).body.code).toBe('ORIGIN_NOT_ALLOWED');
+    expect((await register('T001', id)).body.code).toBe('FORBIDDEN');
+    expect((await record('T002', id, '2027-01-16', S1, body)).body.code).toBe('FORBIDDEN');
+    expect((await register(S1, 999999)).body.code).toBe('NOT_FOUND');
+    expect((await record('T001', id, '2027-01-17', S1, { ...body, hours: 4 })).body.code).toBe('VALIDATION_ERROR');
+    expect((await record('T001', id, '2027-01-17', S2, body)).body.code).toBe('NOT_REGISTERED');
+    expect((await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, days: [act.days[0]] })).body.code).toBe('DAY_HAS_ATTENDANCE');
   });
 });
 
@@ -260,5 +330,20 @@ describe('E-ticket QR (CR-8)', () => {
     expect((await undo(S2).set('Cookie', await as('T001'))).status).toBe(409);
     const rows = (await get('T001', `/api/v1/activities/${id}/attendance?day=2027-01-16`)).body.rows;
     expect(rows.map((r: { status: string }) => r.status)).toEqual(['pending', 'verified']);
+  });
+});
+
+describe('bad input is refused with 400 or 404, never 500', () => {
+  it('a day that does not exist in the calendar', async () => {
+    const id = await activity();
+    expect((await get('T001', `/api/v1/activities/${id}/attendance?day=2026-13-45`)).status).toBe(404);
+    expect((await record('T001', id, '2026-02-30', S1, { attended: true, evidence: 'x', hours: 1 })).status).toBe(404);
+  });
+  it('a NUL character in a text', async () => {
+    const id = await activity();
+    await register(S1, id);
+    expect((await get('T001', '/api/v1/activities?q=%00')).status).toBe(400);
+    const res = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'a\u0000', hours: 1 });
+    expect([res.status, res.body.code]).toEqual([400, 'VALIDATION_ERROR']);
   });
 });
