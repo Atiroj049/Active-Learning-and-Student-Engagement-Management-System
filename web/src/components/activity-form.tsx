@@ -80,7 +80,7 @@ function ActivityFields({ id }: { id?: string }) {
   const router = useRouter();
   const [form, setForm] = useState<Form | null>(id ? null : EMPTY);
   const [initialOpen, setInitialOpen] = useState(false);
-  const [ref, setRef] = useState<Reference | null>(null);
+  const [refData, setRefData] = useState<Reference | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
   const [savedId, setSavedId] = useState(id); // set once a new activity is created, so a retry updates it instead of creating another
@@ -94,7 +94,7 @@ function ActivityFields({ id }: { id?: string }) {
   const summaryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api<Reference>("/reference").then((r) => { if (!r.ok) throw new Error(); setRef(r.data); })
+    api<Reference>("/reference").then((r) => { if (!r.ok) throw new Error(); setRefData(r.data); })
       .catch(() => setSummary("โหลดประเภทกิจกรรมและ PLO/CLO ไม่สำเร็จ กรุณารีเฟรชหน้านี้"));
     if (id) api<Activity>(`/activities/${id}`).then((r) => {
       if (!r.ok) return setSummary("ไม่พบกิจกรรม");
@@ -188,10 +188,10 @@ function ActivityFields({ id }: { id?: string }) {
 
   // An outcome that left the reference data stays selectable on the activity that has it
   const oldItem = (o: Outcome) => ({ code: o.code, label: `(เลือกไว้เดิม รุ่น ${o.version})` });
-  const plos = ref && [...ref.plos, ...chosen.filter((o) => o.kind === "PLO" && !ref.plos.some((p) => p.code === o.code)).map(oldItem)];
-  const oldClos = chosen.filter((o) => o.kind === "CLO" && !ref?.courses.find((c) => c.code === o.courseCode)?.clos.some((c) => c.code === o.code));
-  const oldCourses = [...new Set(oldClos.map((o) => o.courseCode!))].filter((code) => !ref?.courses.some((c) => c.code === code));
-  const clos = [...(ref?.courses.find((c) => c.code === form.courseCode)?.clos ?? []), ...oldClos.filter((o) => o.courseCode === form.courseCode).map(oldItem)];
+  const plos = refData && [...refData.plos, ...chosen.filter((o) => o.kind === "PLO" && !refData.plos.some((p) => p.code === o.code)).map(oldItem)];
+  const oldClos = chosen.filter((o) => o.kind === "CLO" && !refData?.courses.find((c) => c.code === o.courseCode)?.clos.some((c) => c.code === o.code));
+  const oldCourses = [...new Set(oldClos.map((o) => o.courseCode!))].filter((code) => !refData?.courses.some((c) => c.code === code));
+  const clos = [...(refData?.courses.find((c) => c.code === form.courseCode)?.clos ?? []), ...oldClos.filter((o) => o.courseCode === form.courseCode).map(oldItem)];
   const title = id ? "แก้ไขกิจกรรม" : "สร้างกิจกรรม";
 
   return (
@@ -262,7 +262,7 @@ function ActivityFields({ id }: { id?: string }) {
                 <Label htmlFor={fieldId("activityType")}>ประเภทกิจกรรม<Req /></Label>
                 <select {...err("activityType")} className={selectClass} value={form.activityType} onChange={(e) => set({ activityType: e.target.value })} required>
                   <option value="">เลือกประเภท</option>
-                  {ref?.activityTypes.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+                  {refData?.activityTypes.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
                 </select>
                 {errorText("activityType")}
               </div>
@@ -396,7 +396,7 @@ function ActivityFields({ id }: { id?: string }) {
         <Card className="flex flex-col gap-3 p-5">
           <fieldset className="flex flex-col gap-3" id={fieldId("outcomes")} tabIndex={-1}>
             <legend className="mb-2 text-lg font-semibold">ผลลัพธ์การเรียนรู้ (PLO/CLO)</legend>
-            <p className="text-sm text-muted-foreground">ข้อมูลอ้างอิงกลาง IF01 · รุ่น {ref?.version ?? "—"} (ระบบเก็บรหัสและรุ่นที่เลือก)</p>
+            <p className="text-sm text-muted-foreground">ข้อมูลอ้างอิงกลาง IF01 · รุ่น {refData?.version ?? "—"} (ระบบเก็บรหัสและรุ่นที่เลือก)</p>
             {errorText("outcomes")}
             <div className="flex flex-col gap-2 text-sm">
               {plos?.map((p) => (
@@ -410,7 +410,7 @@ function ActivityFields({ id }: { id?: string }) {
               <Label htmlFor="f-course">รายวิชา (สำหรับเลือก CLO)</Label>
               <select id="f-course" className={selectClass} value={form.courseCode} onChange={(e) => set({ courseCode: e.target.value, clos: [] })}>
                 <option value="">ไม่เลือก CLO</option>
-                {ref?.courses.map((c) => <option key={c.code} value={c.code}>{c.code} {c.label}</option>)}
+                {refData?.courses.map((c) => <option key={c.code} value={c.code}>{c.code} {c.label}</option>)}
                 {oldCourses.map((code) => <option key={code} value={code}>{code} (เลือกไว้เดิม)</option>)}
               </select>
             </div>
@@ -451,7 +451,7 @@ function ActivityFields({ id }: { id?: string }) {
             {posterAlt !== null && !removePoster ? "กิจกรรมจะใช้ภาพเดิม" : "กิจกรรมจะบันทึกโดยไม่มีโปสเตอร์"} หากต้องการเปลี่ยนภาพ <button type="button" className="font-semibold underline" onClick={() => go(0)}>กลับไปขั้นที่ 1</button>
           </Alert>
         )}
-        <Review form={form} ref={ref} hasPoster={!!newPoster || (posterAlt !== null && !removePoster)} />
+        <Review form={form} refData={refData} hasPoster={!!newPoster || (posterAlt !== null && !removePoster)} />
         <Card className="p-5 text-sm text-muted-foreground">
           หลังบันทึกแล้ว กำหนดคำถาม Reflection ได้จากหน้า “สรุปผล” และมอบสิทธิ์ผู้บันทึกการเข้าร่วมได้จากปุ่ม “ผู้บันทึก” ในหน้ากิจกรรมของฉัน
         </Card>
@@ -469,8 +469,8 @@ function ActivityFields({ id }: { id?: string }) {
   );
 }
 
-function Review({ form, ref, hasPoster }: { form: Form; ref: Reference | null; hasPoster: boolean }) {
-  const type = ref?.activityTypes.find((t) => t.code === form.activityType)?.label;
+function Review({ form, refData, hasPoster }: { form: Form; refData: Reference | null; hasPoster: boolean }) {
+  const type = refData?.activityTypes.find((t) => t.code === form.activityType)?.label;
   const rows: [string, string][] = [
     ["ชื่อกิจกรรม", form.name || "—"], ["ประเภท", type ?? "—"], ["สถานที่", form.location || "—"], ["โปสเตอร์", hasPoster ? "มี" : "ไม่มี"],
     ["การขออนุมัติ", form.needsApproval ? `ต้องขอ · ${form.approvalRef || "ยังไม่ใส่เลขอ้างอิง"}` : "ไม่ต้องขอ"],

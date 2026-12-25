@@ -218,24 +218,24 @@ export default function AttendancePage() {
                     const open = !own && row.status === "pending"; // verified rows are edited in the drawer, with a reason
                     const id = (f: string) => `${row.studentRef}-${f}`;
                     const errProps = (f: string) => d.errors[f] ? { "aria-invalid": true, "aria-describedby": id(`${f}-err`) } : {};
-                    const Err = ({ f }: { f: string }) => d.errors[f] ? <p id={id(`${f}-err`)} className="mt-1 text-xs text-destructive">{d.errors[f]}</p> : null;
+                    const errorText = (f: string) => d.errors[f] ? <p id={id(`${f}-err`)} className="mt-1 text-xs text-destructive">{d.errors[f]}</p> : null;
                     return [
                       <tr key={row.studentRef} className={cn("border-b align-top", d.editing && "bg-accent/60")}>
                         <td className="py-2"><b>{row.displayName}</b><br /><span className="text-muted-foreground">{row.studentRef}</span></td>
                         <td data-label="หลักฐานอ้างอิง" className="py-2 pr-2">
                           {open ? <><Input aria-label={`หลักฐานอ้างอิง ${row.displayName}`} placeholder="เช่น ใบลงชื่อ หน้า 1 ลำดับ 4" value={d.evidence}
-                            onChange={(e) => set(row.studentRef, { evidence: e.target.value })} {...errProps("evidence")} /><Err f="evidence" /></> : row.evidence ?? "—"}
+                            onChange={(e) => set(row.studentRef, { evidence: e.target.value })} {...errProps("evidence")} />{errorText("evidence")}</> : row.evidence ?? "—"}
                         </td>
                         <td data-label="การเข้าร่วม" className="py-2 pr-2">
                           {open ? <><select aria-label={`การเข้าร่วม ${row.displayName}`} className={selectClass} value={d.attended} {...errProps("attended")}
                             onChange={(e) => set(row.studentRef, { attended: e.target.value as Draft["attended"], ...(e.target.value === "no" ? { hours: "0" } : {}) })}>
                             <option value="">— เลือก —</option><option value="yes">เข้าร่วม</option><option value="no">ไม่เข้าร่วม</option>
-                          </select><Err f="attended" /></> : row.attended === null ? "—" : row.attended ? (sheet.countsHours ? "เข้าร่วม" : "เข้าร่วม (ไม่นับชั่วโมง)") : "ไม่เข้าร่วม"}
+                          </select>{errorText("attended")}</> : row.attended === null ? "—" : row.attended ? (sheet.countsHours ? "เข้าร่วม" : "เข้าร่วม (ไม่นับชั่วโมง)") : "ไม่เข้าร่วม"}
                         </td>
                         {sheet.countsHours && (
                           <td data-label="ชั่วโมง" className="py-2 pr-2">
                             {open ? <><Input aria-label={`ชั่วโมง ${row.displayName}`} inputMode="numeric" className="w-20" value={d.hours}
-                              onChange={(e) => set(row.studentRef, { hours: e.target.value })} {...errProps("hours")} /><Err f="hours" />
+                              onChange={(e) => set(row.studentRef, { hours: e.target.value })} {...errProps("hours")} />{errorText("hours")}
 </> : row.hours ?? "—"}
                           </td>
                         )}
@@ -250,7 +250,7 @@ export default function AttendancePage() {
                             // stays mounted while the drawer is open, so closing the drawer gives focus back here
                             <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => setDrafts((all) => ({ ...Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.editing ? { ...v, editing: false } : v])), [row.studentRef]: { ...all[row.studentRef], editing: true } }))}>แก้ไข<span className="sr-only"> {row.displayName}</span></Button>
                           )}
-                          <Err f="form" />
+                          {errorText("form")}
                         </td>
                       </tr>,
                     ];
@@ -281,7 +281,7 @@ function EditDrawer({ sheet, drafts, set, reset, save }: {
   const d = row && drafts[row.studentRef];
   const id = (f: string) => `${row?.studentRef}-${f}`;
   const errProps = (f: string) => d?.errors[f] ? { "aria-invalid": true, "aria-describedby": id(`${f}-err`) } : {};
-  const Err = ({ f }: { f: string }) => d?.errors[f] ? <p id={id(`${f}-err`)} className="text-xs text-destructive">{d.errors[f]}</p> : null;
+  const errorText = (f: string) => d?.errors[f] ? <p id={id(`${f}-err`)} className="text-xs text-destructive">{d.errors[f]}</p> : null;
   return (
     <Drawer open={!!row} onClose={() => row && reset(row)} title="แก้ไขการเข้าร่วม" sub={row && `${row.displayName} · ${row.studentRef}`}>
       {row && d && (
@@ -296,28 +296,28 @@ function EditDrawer({ sheet, drafts, set, reset, save }: {
                 </button>
               ))}
             </div>
-            <Err f="attended" />
+            {errorText("attended")}
           </fieldset>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={id("evidence")}>หลักฐานอ้างอิง</Label>
             <Input id={id("evidence")} value={d.evidence} onChange={(e) => set(row.studentRef, { evidence: e.target.value })} {...errProps("evidence")} />
-            <Err f="evidence" />
+            {errorText("evidence")}
           </div>
           {sheet.countsHours && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={id("hours")}>ชั่วโมง</Label>
               <Input id={id("hours")} inputMode="numeric" className="w-28" value={d.hours} onChange={(e) => set(row.studentRef, { hours: e.target.value })} {...errProps("hours")} />
               <p className="text-xs text-muted-foreground">ค่าเดิม {row.hours} · บันทึกได้ 0 หรือ 1–{sheet.maxHours} ชั่วโมง</p>
-              <Err f="hours" />
+              {errorText("hours")}
             </div>
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={id("reason")}>เหตุผลการแก้ไข <span className="text-destructive">*</span></Label>
             <textarea id={id("reason")} className={textareaClass} placeholder="เช่น ใบลงชื่อระบุออกก่อนเวลา 14:00" value={d.reason}
               onChange={(e) => set(row.studentRef, { reason: e.target.value })} {...errProps("reason")} />
-            <Err f="reason" />
+            {errorText("reason")}
           </div>
-          <Err f="form" />
+          {errorText("form")}
           <Button type="submit" disabled={d.saving}>{d.saving ? "กำลังบันทึก…" : "บันทึกการแก้ไข"}</Button>
           <p className="text-center text-xs text-muted-foreground">ระบบเก็บค่าเดิม ค่าใหม่ เหตุผล ผู้ดำเนินการ และเวลา</p>
         </form>
