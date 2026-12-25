@@ -109,6 +109,19 @@ export default function AttendancePage() {
       body: JSON.stringify({ ...entry, reason: d.reason }),
     }).catch(() => null);
     if (onScreen.current !== key) return !!r?.ok;
+    if (r?.data?.errors?.reason && !d.editing) {
+      // Saved elsewhere since this page loaded (another tab or recorder): show what is stored; changing it needs a reason (FR03.03)
+      const now = await api<AttendanceSheet>(`/activities/${activityId}/attendance?day=${day}`).catch(() => null);
+      if (onScreen.current !== key) return false;
+      const stored = now?.ok ? now.data.rows.find((x) => x.studentRef === row.studentRef) : undefined;
+      const typed = `${entry.attended ? "เข้าร่วม" : "ไม่เข้าร่วม"}${sheet!.countsHours ? ` ${entry.hours} ชม.` : ""}`;
+      if (stored) setSheet((s) => s && { ...s, rows: s.rows.map((x) => (x.studentRef === row.studentRef ? stored : x)) });
+      set(row.studentRef, {
+        ...(stored && draftOf(stored)), saving: false,
+        errors: { form: `แถวนี้ถูกบันทึกไว้แล้วจากที่อื่น ค่าที่คุณกรอก (${typed}) จึงยังไม่ถูกบันทึก ${stored ? "" : "ให้รีเฟรชหน้านี้ แล้ว"}หากต้องการเปลี่ยน กด “แก้ไข” และระบุเหตุผล` },
+      });
+      return false;
+    }
     if (!r?.ok) {
       set(row.studentRef, { saving: false, errors: r?.data?.errors ?? { form: r ? r.data?.message ?? "บันทึกไม่สำเร็จ" : "เชื่อมต่อระบบไม่ได้ ข้อมูลที่กรอกยังอยู่ กรุณากดบันทึกอีกครั้ง" } });
       return false;
