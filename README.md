@@ -110,7 +110,7 @@
 | V&V Profile | [00-vv-profile.md](docs/vv/00-vv-profile.md) | ปรับข้อมูลอ้างอิงให้ตรงกับ SRS ฉบับ 1.0 |
 | V&V Strategy | [02-vv-strategy.md](docs/vv/02-vv-strategy.md) | แผนฉบับ 1.1 วันที่ 6 ธ.ค. 2569 ครอบคลุม PDF, XLSX และหน้าพิมพ์ตาม SRS |
 | วิเคราะห์กรณีศึกษา ครั้งที่ 1 | [01-case-analysis.pdf](docs/vv/01-case-analysis.pdf) | งานในคาบ มีไฟล์แล้ว |
-| จุดตรวจ CP1–CP5 | [docs/vv/](docs/vv/) | CP1 เสร็จแล้วที่ [docs/vv/cp1/](docs/vv/cp1/README.md); ยังไม่มีรายงานผลจุดตรวจ CP2–CP5 |
+| จุดตรวจ CP1–CP5 | [docs/vv/](docs/vv/) | CP1 เสร็จแล้วที่ [docs/vv/cp1/](docs/vv/cp1/README.md); CP2 แผนการทดสอบหลักอยู่ที่ [docs/vv/cp2/](docs/vv/cp2/README.md); ยังไม่มีรายงานผลจุดตรวจ CP3–CP5 |
 
 รายการกรณีทดสอบและแผน V&V เป็นงานที่วางแผนไว้ ยังไม่ใช่ผลการทดสอบหรือการตรวจรับระบบ
 
