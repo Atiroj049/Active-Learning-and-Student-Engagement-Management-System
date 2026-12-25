@@ -24,7 +24,7 @@ import { RegistrationService } from './modules/registration/registration.service
 import { registrationRouter } from './modules/registration/registration.controller.js';
 import { AttendanceRepository } from './modules/attendance/attendance.repository.js';
 import { AttendanceService } from './modules/attendance/attendance.service.js';
-import { attendanceRouter, hoursSummaryRouter, myHoursRouter } from './modules/attendance/attendance.controller.js';
+import { attendanceRouter } from './modules/attendance/attendance.controller.js';
 import { EvidenceRepository } from './modules/evidence/evidence.repository.js';
 import { EvidenceService } from './modules/evidence/evidence.service.js';
 import { activityEvidenceRouter, evidenceRouter } from './modules/evidence/evidence.controller.js';
@@ -33,7 +33,7 @@ import { ReflectionService } from './modules/reflection/reflection.service.js';
 import { reflectionRouter } from './modules/reflection/reflection.controller.js';
 import { SummaryRepository } from './modules/summary/summary.repository.js';
 import { SummaryService } from './modules/summary/summary.service.js';
-import { summaryRouter } from './modules/summary/summary.controller.js';
+import { hoursSummaryRouter, myHoursRouter, summaryRouter } from './modules/summary/summary.controller.js';
 import { ReferenceRepository } from './modules/reference/reference.repository.js';
 import { ReferenceService } from './modules/reference/reference.service.js';
 import { referenceRouter } from './modules/reference/reference.controller.js';
@@ -84,11 +84,11 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, e
   const activityRepo = new ActivityRepository(db);
   const activities = new ActivityService(activityRepo, reference);
   const recorderRepo = new RecorderRepository(db);
-  const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, recorderRepo, reference, jwtSecret);
+  const attendance = new AttendanceService(new AttendanceRepository(db), activityRepo, recorderRepo, jwtSecret);
   const evidence = new EvidenceService(new EvidenceRepository(db), activityRepo, filesDir);
   const trash = new FileTrash(db, evidence.privateDir);
   const reflection = new ReflectionService(new ReflectionRepository(db), activities, attendance);
-  const summary = new SummaryService(new SummaryRepository(db), activities, attendance, reflection);
+  const summary = new SummaryService(new SummaryRepository(db), activities, attendance, reflection, reference);
   const reportRepo = new ReportRepository(db);
   const reports = new ReportService(reportRepo, activities, summary, evidence, reference);
   const packs = new EvidencePackService(reportRepo, reports, reference, evidence.privateDir, p1p2 ? new P1P2Client(p1p2) : null);
@@ -100,8 +100,8 @@ export function createApp({ db, accountSource, jwtSecret, webOrigin, filesDir, e
   app.use('/api/v1/exports', partnerOrUser, exportRouter(packs), partnerErrors);
   app.use('/api/v1/evidence', signedIn, evidenceRouter(evidence));
   app.use('/api/v1/activities', signedIn, activityRouter(activities));
-  app.use('/api/v1/me', signedIn, myHoursRouter(attendance));
-  app.use('/api/v1/summary', signedIn, hoursSummaryRouter(attendance));
+  app.use('/api/v1/me', signedIn, myHoursRouter(summary));
+  app.use('/api/v1/summary', signedIn, hoursSummaryRouter(summary));
   app.use(errorHandler);
   return app;
 }

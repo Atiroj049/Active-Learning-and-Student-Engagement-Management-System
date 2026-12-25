@@ -2,13 +2,14 @@ import { HttpError } from '../../http-error.js';
 import type { Account } from '../access/account-source.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { AttendanceService } from '../attendance/attendance.service.js';
+import type { ReferenceService } from '../reference/reference.service.js';
 import type { ReflectionService } from '../reflection/reflection.service.js';
 import type { SummaryRepository } from './summary.repository.js';
 
 const MAX = 2000;
 
 export class SummaryService {
-  constructor(private repo: SummaryRepository, private activities: ActivityService, private attendance: AttendanceService, private reflection: ReflectionService) {}
+  constructor(private repo: SummaryRepository, private activities: ActivityService, private attendance: AttendanceService, private reflection: ReflectionService, private reference: ReferenceService) {}
 
   async get(by: Account, activityId: number) {
     await this.activities.mustOwn(by.ref, activityId);
@@ -18,6 +19,17 @@ export class SummaryService {
       activityId, countsHours, ...totals, totalVerifiedHours: countsHours ? totalHours : null,
       reflectionCount: await this.reflection.respondentCount(activityId), outcome: await this.repo.outcome(activityId),
     };
+  }
+
+  // P5-FR05.02, P5-FR05.03: without a range, the current term
+  async myHours(studentRef: string, query: Record<string, unknown>) {
+    const range = await this.reference.range(query);
+    return { ...range, ...(await this.attendance.myHours(studentRef, range)) };
+  }
+
+  async hoursByStudent(organizerRef: string, query: Record<string, unknown>) {
+    const range = await this.reference.range(query);
+    return { ...range, students: await this.attendance.hoursByStudent(organizerRef, range) };
   }
 
   // P5-CFR03.02: the names and hours of each registered student

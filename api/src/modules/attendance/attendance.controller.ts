@@ -33,17 +33,3 @@ export function attendanceRouter(attendance: AttendanceService, eticket: boolean
   });
   return router;
 }
-
-// Mounted under /api/v1/me
-export function myHoursRouter(attendance: AttendanceService): Router {
-  return Router().get('/hours', requireRole('student'), async (req, res) => {
-    res.json(await attendance.myHours(me(res), req.query));
-  });
-}
-
-// Mounted under /api/v1/summary
-export function hoursSummaryRouter(attendance: AttendanceService): Router {
-  return Router().get('/hours', requireRole('organizer'), async (req, res) => {
-    res.json(await attendance.hoursByStudent(me(res), req.query));
-  });
-}

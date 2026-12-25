@@ -1,7 +1,7 @@
 import { HttpError } from '../../http-error.js';
 import type { ActivityRepository } from '../activity/activity.repository.js';
 import type { RecorderRepository } from '../access/recorder.repository.js';
-import type { ReferenceService } from '../reference/reference.service.js';
+import type { Range } from '../reference/reference.service.js';
 import { isId } from '../activity/activity.service.js';
 import { bangkokTime, type AttendanceRepository, type Entry } from './attendance.repository.js';
 import { isDate } from '../../thai-time.js';
@@ -15,7 +15,7 @@ function maxHoursOf(info: { maxHours: number | null; countsHours: boolean }) {
 }
 
 export class AttendanceService {
-  constructor(private repo: AttendanceRepository, private activities: ActivityRepository, private recorders: RecorderRepository, private reference: ReferenceService, private ticketSecret: string) {}
+  constructor(private repo: AttendanceRepository, private activities: ActivityRepository, private recorders: RecorderRepository, private ticketSecret: string) {}
 
   async sheet(by: string, activityId: number, day: string) {
     await this.mustRecord(by, activityId);
@@ -84,15 +84,12 @@ export class AttendanceService {
     if (result === 'none') throw new HttpError(404, 'ไม่พบการเช็กอินนี้');
   }
 
-  // P5-FR05.02, P5-FR05.03: without a range, the current term
-  async myHours(studentRef: string, query: Record<string, unknown>) {
-    const range = await this.reference.range(query);
-    return { ...range, ...(await this.repo.myHours(studentRef, range)) };
+  myHours(studentRef: string, range: Range) {
+    return this.repo.myHours(studentRef, range);
   }
 
-  async hoursByStudent(organizerRef: string, query: Record<string, unknown>) {
-    const range = await this.reference.range(query);
-    return { ...range, students: await this.repo.hoursByStudent(organizerRef, range) };
+  hoursByStudent(organizerRef: string, range: Range) {
+    return this.repo.hoursByStudent(organizerRef, range);
   }
 
   // P5-FR03.03, P5-N02.02
