@@ -36,6 +36,10 @@ export type MyHours = {
   totalHours: number; pendingCount: number;
   rows: { activityId: number; activityName: string; countsHours: boolean; day: string; attended: boolean | null; hours: number | null; status: "pending" | "verified" }[];
 };
+export type EvidenceFile = {
+  id: number; activityId: number; name: string; mimeType: string; size: number; version: number;
+  sha256: string; note: string | null; uploadedBy: string; uploadedAt: string;
+};
 export const isFull = (a: { capacity: number | null; registeredCount: number }) => a.capacity !== null && a.registeredCount >= a.capacity;
 export type Reference = {
   version: string;
@@ -48,7 +52,8 @@ export type Reference = {
 export async function api<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
   const res = await fetch(`/api/v1${path}`, {
     ...init,
-    headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+    // the browser writes the multipart boundary for FormData itself
+    headers: init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
   });
   if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/login")) window.location.replace("/login");
   const data = res.status === 204 ? null : await res.json().catch(() => null);
@@ -56,9 +61,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<{ ok: bo
 }
 
 const thaiDate = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const thaiDateTime = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
 const thaiDay = new Intl.DateTimeFormat("th-TH", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export const formatDate = (iso: string) => thaiDate.format(new Date(`${iso}T00:00:00Z`));
+export const formatDateTime = (iso: string) => thaiDateTime.format(new Date(iso));
 export const formatDayLong = (iso: string) => thaiDay.format(new Date(`${iso}T00:00:00Z`));
 export function formatRange(first: string | null, last: string | null) {
   if (!first) return "—";

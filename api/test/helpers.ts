@@ -1,8 +1,12 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { createDb, migrate, type Db } from '../src/db.js';
 import { hashPassword } from '../src/modules/access/password.js';
 import { importAccounts } from '../src/modules/access/local-account-source.js';
 
 export const TEST_PASSWORD = 'pass1234';
+export const testFiles = { filesDir: mkdtempSync(path.join(tmpdir(), 'p5-files-')), evidenceMaxBytes: 20 * 1024 * 1024 };
 let db: Db | undefined;
 
 // Fresh, migrated test database with a few known accounts. Tests run one file at a time (vitest.config.ts).

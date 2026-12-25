@@ -4,7 +4,7 @@ import { SignJWT } from 'jose';
 import { createApp } from '../src/app.js';
 import type { Db } from '../src/db.js';
 import { LocalAccountSource } from '../src/modules/access/local-account-source.js';
-import { TEST_PASSWORD, testDb } from './helpers.js';
+import { TEST_PASSWORD, testDb, testFiles } from './helpers.js';
 
 const SECRET = 'test-secret-at-least-32-characters-long';
 const ORIGIN = 'http://localhost:5175';
@@ -12,7 +12,7 @@ let db: Db;
 let app: ReturnType<typeof createApp>;
 beforeAll(async () => {
   db = await testDb();
-  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: SECRET, webOrigin: ORIGIN });
+  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: SECRET, webOrigin: ORIGIN, ...testFiles });
 });
 afterAll(() => db.end());
 

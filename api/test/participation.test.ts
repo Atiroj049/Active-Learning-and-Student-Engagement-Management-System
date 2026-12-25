@@ -3,7 +3,7 @@ import request from 'supertest';
 import type { Db } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { LocalAccountSource } from '../src/modules/access/local-account-source.js';
-import { TEST_PASSWORD, testDb } from './helpers.js';
+import { TEST_PASSWORD, testDb, testFiles } from './helpers.js';
 
 const ORIGIN = 'http://localhost:5175';
 const S1 = '6512345678';
@@ -37,7 +37,7 @@ const record = (ref: string, id: number, day: string, student: string, body: obj
 
 beforeAll(async () => {
   db = await testDb();
-  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: 'test-secret-at-least-32-characters-long', webOrigin: ORIGIN, eticket: true });
+  app = createApp({ db, accountSource: new LocalAccountSource(db), jwtSecret: 'test-secret-at-least-32-characters-long', webOrigin: ORIGIN, ...testFiles, eticket: true });
 });
 beforeEach(() => db.query('TRUNCATE activities CASCADE'));
 afterAll(() => db.end());

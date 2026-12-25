@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Next cuts a forwarded body at 10 MB by default and the upload then hangs. Keep this above EVIDENCE_MAX_MB (20)
+    // so the API sees the whole file and answers 413 itself.
+    proxyClientMaxBodySize: "25mb",
     // Pages render only after the browser loads the session (AppShell → /auth/me), so the dev check for
     // instant navigation drops every page segment. Validate only segments that export `instant` explicitly.
     // shortcut: revisit when the session is read on the server (e.g. ExternalAccountSource, TBD-01)

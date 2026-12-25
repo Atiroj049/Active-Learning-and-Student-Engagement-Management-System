@@ -21,6 +21,12 @@ const kind = process.env.ACCOUNT_SOURCE ?? 'local';
 if (kind !== 'local') throw new Error(`ACCOUNT_SOURCE=${kind} is not supported yet; use local`);
 const accountSource: AccountSource = new LocalAccountSource(db);
 
+const maxMb = Number(process.env.EVIDENCE_MAX_MB ?? 20); // CR-18
+if (!(maxMb > 0)) throw new Error('EVIDENCE_MAX_MB must be a number above 0');
+
 const port = Number(process.env.PORT ?? 3005);
-createApp({ db, accountSource, jwtSecret, webOrigin: required('WEB_ORIGIN'), eticket: process.env.ENABLE_ETICKET === 'true' })
+createApp({
+  db, accountSource, jwtSecret, webOrigin: required('WEB_ORIGIN'), filesDir: required('FILES_DIR'),
+  evidenceMaxBytes: maxMb * 1024 * 1024, eticket: process.env.ENABLE_ETICKET === 'true',
+})
   .listen(port, () => console.log(`P5 API on http://localhost:${port}`));
