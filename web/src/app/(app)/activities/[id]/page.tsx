@@ -28,21 +28,25 @@ export default function ActivityDetailPage() {
   const [ref, setRef] = useState<Reference | null>(null);
   const [result, setResult] = useState<{ tone: "ok" | "no"; title: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [ticket, setTicket] = useState<Ticket | null>(null);
 
   const load = () => api<Activity>(`/activities/${id}`).then((r) => {
+    if (!r.ok && r.status !== 404) throw new Error();
+    setLoadError("");
     setActivity(r.ok ? r.data : null);
-    if (eticketEnabled && r.ok && r.data.registered) api<Ticket>(`/activities/${id}/ticket`).then((t) => t.ok && setTicket(t.data));
-  });
+    if (eticketEnabled && r.ok && r.data.registered) api<Ticket>(`/activities/${id}/ticket`).then((t) => t.ok && setTicket(t.data)).catch(() => {});
+  }).catch(() => setLoadError("โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชหน้านี้"));
   useEffect(() => {
     load();
-    api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
+    api<Reference>("/reference").then((r) => r.ok && setRef(r.data)).catch(() => {});
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function register() {
     setBusy(true);
-    const r = await api<{ code?: string; message?: string }>(`/activities/${id}/registrations`, { method: "POST" });
+    const r = await api<{ code?: string; message?: string }>(`/activities/${id}/registrations`, { method: "POST" }).catch(() => null);
     setBusy(false);
+    if (!r) return setResult({ tone: "no", title: "เชื่อมต่อระบบไม่ได้", text: "ยังไม่ทราบผลการลงทะเบียน กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดลงทะเบียนอีกครั้ง" });
     if (r.ok) setResult({ tone: "ok", title: "ลงทะเบียนสำเร็จ", text: "คุณอยู่ในรายชื่อผู้ลงทะเบียนกิจกรรมนี้แล้ว" });
     else {
       const [title, text] = REFUSED[r.data?.code ?? ""] ?? [r.data?.message ?? "ลงทะเบียนไม่สำเร็จ", "กรุณาลองใหม่"];
@@ -51,6 +55,7 @@ export default function ActivityDetailPage() {
     load();
   }
 
+  if (activity === undefined && loadError) return <Alert tone="no" title={loadError} />;
   if (activity === undefined) return <p className="text-muted-foreground">กำลังโหลด…</p>;
   if (activity === null) return <Card className="p-8 text-center">ไม่พบกิจกรรม <Link href="/activities" className="underline">กลับไปรายการกิจกรรม</Link></Card>;
 
@@ -59,6 +64,7 @@ export default function ActivityDetailPage() {
       <nav aria-label="breadcrumb" className="mb-3 text-sm text-muted-foreground">
         <Link href="/activities" className="hover:underline">รายการกิจกรรม</Link> / รายละเอียด
       </nav>
+      {loadError && <Alert tone="no" title={loadError} className="mb-4" />}
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <Card className="flex flex-col gap-4 p-5">
           <div className="flex flex-wrap gap-2">

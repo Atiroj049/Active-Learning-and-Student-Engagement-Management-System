@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/app-shell";
@@ -68,7 +68,15 @@ function fromActivity(a: Activity): Form {
   };
 }
 
+// cacheComponents keeps a page's state after the user leaves it. Without a new key the form comes back filled in,
+// still tied to the activity it saved, and the next save overwrites that activity.
 export function ActivityForm({ id }: { id?: string }) {
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((v) => v + 1), []);
+  return <ActivityFields key={visit} id={id} />;
+}
+
+function ActivityFields({ id }: { id?: string }) {
   const router = useRouter();
   const [form, setForm] = useState<Form | null>(id ? null : EMPTY);
   const [initialOpen, setInitialOpen] = useState(false);

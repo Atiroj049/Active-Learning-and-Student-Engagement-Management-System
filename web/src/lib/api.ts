@@ -95,16 +95,28 @@ export type Reference = {
   terms: { academicYear: string; term: string; startsOn: string; endsOn: string }[];
 };
 
-// Same-origin call to the Express API (ADR-01); a 401 sends the user back to the login page.
+// AppShell sets this while a page is open: it asks for the password on top of the page, so nothing typed there is lost
+let signInAgain: (() => Promise<void>) | null = null;
+export const onSessionExpired = (ask: typeof signInAgain) => { signInAgain = ask; };
+export const DATA_CHANGED = "p5:data-changed"; // window event after every successful write
+
+// Same-origin call to the Express API (ADR-01). A 401 means the API did nothing, so the same call is sent again after signing in.
 export async function api<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
   const res = await fetch(`/api/v1${path}`, {
     ...init,
     // the browser writes the multipart boundary for FormData itself
     headers: init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
   });
-  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/login")) window.location.replace("/login");
+  if (res.status === 401) {
+    if (signInAgain && !path.startsWith("/auth/")) {
+      await signInAgain();
+      return api(path, init);
+    }
+    window.location.replace("/login");
+  }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (data?.code === "PRIVACY_NOTICE_REQUIRED") window.location.reload(); // a new version came out: AppShell shows it
+  if (res.ok && init?.method && !path.startsWith("/auth/")) window.dispatchEvent(new Event(DATA_CHANGED));
   return { ok: res.ok, status: res.status, data: data as T };
 }
 

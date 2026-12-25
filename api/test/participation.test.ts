@@ -332,3 +332,18 @@ describe('E-ticket QR (CR-8)', () => {
     expect(rows.map((r: { status: string }) => r.status)).toEqual(['pending', 'verified']);
   });
 });
+
+describe('bad input is refused with 400 or 404, never 500', () => {
+  it('a day that does not exist in the calendar', async () => {
+    const id = await activity();
+    expect((await get('T001', `/api/v1/activities/${id}/attendance?day=2026-13-45`)).status).toBe(404);
+    expect((await record('T001', id, '2026-02-30', S1, { attended: true, evidence: 'x', hours: 1 })).status).toBe(404);
+  });
+  it('a NUL character in a text', async () => {
+    const id = await activity();
+    await register(S1, id);
+    expect((await get('T001', '/api/v1/activities?q=%00')).status).toBe(400);
+    const res = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'a\u0000', hours: 1 });
+    expect([res.status, res.body.code]).toEqual([400, 'VALIDATION_ERROR']);
+  });
+});

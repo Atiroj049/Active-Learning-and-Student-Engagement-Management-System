@@ -4,9 +4,8 @@ import type { RecorderRepository } from '../access/recorder.repository.js';
 import type { ReferenceService } from '../reference/reference.service.js';
 import { isId } from '../activity/activity.service.js';
 import { bangkokTime, type AttendanceRepository, type Entry } from './attendance.repository.js';
+import { isDate } from '../../thai-time.js';
 import { signTicket, verifyTicket } from './ticket.js';
-
-const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 // 0 when the activity does not count hours (CR-6)
 function maxHoursOf(info: { maxHours: number | null; countsHours: boolean }) {
@@ -123,7 +122,7 @@ export class AttendanceService {
   }
 
   private async dayInfo(activityId: number, day: string) {
-    const info = isDay(day) ? await this.repo.day(activityId, day) : null;
+    const info = isDate(day) ? await this.repo.day(activityId, day) : null;
     if (!info) throw new HttpError(404, 'ไม่พบวันกิจกรรมนี้');
     return info;
   }

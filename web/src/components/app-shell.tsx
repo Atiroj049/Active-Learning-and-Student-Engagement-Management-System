@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { LoginForm } from "@/components/login-form";
 import { PrivacyNoticeCard } from "@/components/privacy-notice";
-import { api, formatDate, ROLE_LABEL, type Account, type ActivitySummary, type Role } from "@/lib/api";
+import { api, DATA_CHANGED, formatDate, onSessionExpired, ROLE_LABEL, type Account, type ActivitySummary, type Role } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const AccountContext = createContext<Account | null>(null);
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [recording, setRecording] = useState<ActivitySummary[]>([]);
   const [pinned, setPinned] = useState<ActivitySummary[]>([]);
 
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const [down, setDown] = useState(false);
   useEffect(() => {
     // 401 already goes to /login inside api(); anything else (API down, 5xx) must not leave "กำลังโหลด…" forever
@@ -56,12 +58,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const role = account?.role;
   useEffect(() => {
     if (!ready) return;
-    api<ActivitySummary[]>("/activities?recording=1").then((r) => setRecording(r.ok ? r.data : [])).catch(() => {});
-    if (role === "student") api<ActivitySummary[]>("/activities").then((r) => setPinned(r.ok ? r.data.filter((a) => a.pinned) : [])).catch(() => {});
+    const load = () => {
+      api<ActivitySummary[]>("/activities?recording=1").then((r) => setRecording(r.ok ? r.data : [])).catch(() => {});
+      if (role === "student") api<ActivitySummary[]>("/activities").then((r) => setPinned(r.ok ? r.data.filter((a) => a.pinned) : [])).catch(() => {});
+    };
+    load();
+    let wait: ReturnType<typeof setTimeout>;
+    const changed = () => { clearTimeout(wait); wait = setTimeout(load, 300); }; // saving many rows reloads the panel once
+    window.addEventListener(DATA_CHANGED, changed);
+    return () => { clearTimeout(wait); window.removeEventListener(DATA_CHANGED, changed); };
   }, [ready, role, pathname]);
 
+  // Session ran out with a page open: ask for the password here, then api() sends the waiting calls again
+  const [expired, setExpired] = useState<{ done: () => void } | null>(null);
+  const signedInAs = account?.ref;
+  useEffect(() => {
+    if (!signedInAs) return;
+    let waiting: Promise<void> | null = null;
+    onSessionExpired(() => waiting ??= new Promise((resolve) => setExpired({ done: () => { waiting = null; setExpired(null); resolve(); } })));
+    return () => onSessionExpired(null);
+  }, [signedInAs]);
+
   async function logout() {
-    await api("/auth/logout", { method: "POST" });
+    const r = await api("/auth/logout", { method: "POST" }).catch(() => null);
+    if (!r?.ok) return setLogoutFailed(true); // the session is still open, say so
+    setAccount(null);
     router.replace("/login");
   }
 
@@ -101,13 +122,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 gap-3.5 md:p-4 print:block print:p-0">
         {/* Floating icon rail (desktop/tablet) */}
         <div className="sticky top-4 hidden h-[calc(100vh-2rem)] w-[68px] shrink-0 flex-col items-center gap-2.5 md:flex print:hidden">
-          <nav aria-label="เมนูหลัก" className="flex w-[68px] flex-col items-center gap-1.5 rounded-full bg-primary px-0 pb-3.5 pt-2.5 shadow-[0_10px_28px_#1e3a5f40]">
-            <span className="mb-1.5 grid size-10 place-items-center rounded-full bg-white text-[13px] font-bold text-primary" aria-hidden="true">SE</span>
+          <nav aria-label="เมนูหลัก" className="flex w-[68px] short:rounded-[34px] short:overflow-y-auto flex-col items-center gap-1.5 rounded-full bg-primary px-0 pb-3.5 pt-2.5 shadow-[0_10px_28px_#1e3a5f40]">
+            <span className="mb-1.5 grid short:hidden size-10 place-items-center rounded-full bg-white text-[13px] font-bold text-primary" aria-hidden="true">SE</span>
             {ready && menu.map((m) => navLink(m))}
           </nav>
-          <div className="flex-1" />
+          <div className="flex-1 short:hidden" />
           <button onClick={logout} aria-label="ออกจากระบบ" title="ออกจากระบบ"
-            className="grid size-[52px] place-items-center rounded-full bg-primary text-white shadow-[0_6px_16px_#1e3a5f40] transition-transform duration-150 ease-out hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            className="grid short:hidden size-[52px] place-items-center rounded-full bg-primary text-white shadow-[0_6px_16px_#1e3a5f40] transition-transform duration-150 ease-out hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
             <Icon name="out" />
           </button>
         </div>
@@ -146,20 +167,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="grid size-9 place-items-center rounded-full bg-primary text-[13px] font-bold text-white" aria-hidden="true">SE</span>
               <div><p className="text-sm font-semibold leading-tight">กิจกรรมเชิงรุก</p><p className="text-xs text-muted-foreground">{account.displayName} · {ROLE_LABEL[account.role]}</p></div>
             </div>
-            <Button variant="outline" size="sm" onClick={logout} className="md:hidden">ออกจากระบบ</Button>
+            <Button variant="outline" size="sm" onClick={logout} className="md:hidden short:inline-flex">ออกจากระบบ</Button>
           </header>
           <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 pb-28 md:pb-6 lg:px-2 lg:py-2 print:p-0">
+            {logoutFailed && <Alert tone="no" title="ออกจากระบบไม่สำเร็จ คุณยังอยู่ในระบบ กรุณาลองใหม่" className="mb-4" />}
             {/* DR-07: nothing else opens before the current notice is acknowledged */}
             {ready ? (organizerOnly ? <Alert tone="no" title="หน้านี้สำหรับผู้จัดกิจกรรมเท่านั้น"><Link href={menu[0].href} className="underline">กลับไปหน้า{menu[0].label}</Link></Alert> : children) : <PrivacyNoticeCard onAcknowledged={() => setAccount({ ...account, privacyNoticeAcknowledged: true })} />}
           </main>
           {ready && <footer className="px-4 pb-28 text-sm text-muted-foreground md:pb-6 lg:hidden print:hidden"><Link href="/privacy" className="underline">ประกาศความเป็นส่วนตัว</Link></footer>}
         </div>
       </div>
+      {expired && <SessionDialog accountRef={account.ref} onDone={expired.done} />}
       {/* Floating bottom nav (phones) */}
       {ready && <nav aria-label="เมนูหลัก" className="fixed inset-x-4 bottom-4 z-40 flex gap-1 rounded-full bg-primary p-1.5 shadow-[0_8px_24px_#1e3a5f55] md:hidden print:hidden">
         {menu.map((m) => navLink(m, true))}
       </nav>}
     </AccountContext.Provider>
+  );
+}
+
+function SessionDialog({ accountRef, onDone }: { accountRef: string; onDone: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current!.showModal(); document.getElementById("password")?.focus(); }, []);
+  return (
+    // No way to dismiss it: the page behind needs a session. Esc twice closes a <dialog> anyway, so open it again.
+    <dialog ref={ref} onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()} aria-labelledby="session-title"
+      className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-[20px] bg-card p-6 text-card-foreground shadow-[0_12px_40px_#0f172a33] backdrop:bg-[#0f172a]/40">
+      <h2 id="session-title" className="text-lg font-semibold">หมดเวลาเข้าใช้งาน</h2>
+      <p className="mb-4 text-sm text-muted-foreground">ข้อมูลที่กรอกไว้ยังอยู่ กรุณาเข้าสู่ระบบอีกครั้งเพื่อทำงานต่อ</p>
+      <LoginForm fixedRef={accountRef} onDone={onDone} />
+      <button type="button" onClick={() => location.assign("/login")} className="mt-4 text-sm text-muted-foreground underline">ใช้บัญชีอื่น (ข้อมูลที่กรอกไว้จะหาย)</button>
+    </dialog>
   );
 }
 

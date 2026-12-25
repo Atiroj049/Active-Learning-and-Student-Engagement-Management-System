@@ -25,7 +25,7 @@ export default function MyActivitiesPage() {
 
   useEffect(() => {
     load().then(setError);
-    api<Reference>("/reference").then((r) => r.ok && setRef(r.data));
+    api<Reference>("/reference").then((r) => r.ok && setRef(r.data)).catch(() => {});
   }, [load]);
 
   // FR02.01: the new state applies to registration requests received after this change
@@ -33,7 +33,8 @@ export default function MyActivitiesPage() {
     setError("");
     const r = await api<{ registrationOpen: boolean; message?: string }>(`/activities/${a.id}/registration`, {
       method: "PATCH", body: JSON.stringify({ open }),
-    });
+    }).catch(() => null);
+    if (!r) return setError("เชื่อมต่อระบบไม่ได้ สถานะรับลงทะเบียนยังไม่เปลี่ยน กรุณาลองใหม่");
     if (!r.ok) return setError(r.data?.message ?? "เปลี่ยนสถานะไม่สำเร็จ");
     setItems((list) => list!.map((x) => (x.id === a.id ? { ...x, registrationOpen: r.data.registrationOpen } : x)));
   }

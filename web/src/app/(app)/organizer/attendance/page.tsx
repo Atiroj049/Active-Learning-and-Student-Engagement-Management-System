@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PageTitle, useAccount } from "@/components/app-shell";
@@ -28,7 +28,7 @@ function check(d: Draft, sheet: AttendanceSheet) {
   if (!d.attended) e.attended = "เลือกการเข้าร่วม";
   if (sheet.countsHours) {
     const h = Number(d.hours);
-    if (d.hours === "" || !Number.isInteger(h) || h < 0 || h > sheet.maxHours!) e.hours = `ต้องเป็น 0 หรือ 1–${sheet.maxHours}`;
+    if (!/^\d+$/.test(d.hours.trim()) || h > sheet.maxHours!) e.hours = `ต้องเป็น 0 หรือ 1–${sheet.maxHours}`;
     else if (d.attended === "no" && h !== 0) e.hours = "ไม่เข้าร่วมต้องเป็น 0";
   }
   return e;
@@ -43,6 +43,8 @@ export default function AttendancePage() {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [sheet, setSheet] = useState<AttendanceSheet | null>(null);
   const [sheetError, setSheetError] = useState("");
+  const [savingAll, setSavingAll] = useState(false);
+  const onScreen = useRef(""); // activity and day now on screen, so a late answer never lands on another day
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [q, setQ] = useState("");
   const [notice, setNotice] = useState<{ tone: "ok" | "no"; title: string } | null>(null);
@@ -52,17 +54,29 @@ export default function AttendancePage() {
   const go = (next: Record<string, string>) => router.replace(`${pathname}?${new URLSearchParams(next)}`);
 
   useEffect(() => {
-    api<ActivitySummary[]>("/activities?recording=1").then((r) => setMine(r.ok ? r.data : []));
+    api<ActivitySummary[]>("/activities?recording=1").then((r) => (r.ok ? setMine(r.data) : setSheetError("โหลดรายการกิจกรรมไม่สำเร็จ กรุณารีเฟรชหน้านี้")))
+      .catch(() => setSheetError("เชื่อมต่อระบบไม่ได้ กรุณารีเฟรชหน้านี้"));
   }, []);
   useEffect(() => {
     // Clear the old activity first so attendance is never saved against the wrong one
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setActivity(null);
-    if (activityId) api<Activity>(`/activities/${activityId}`).then((r) => r.ok && setActivity(r.data));
+    if (!activityId) return;
+    let left = false;
+    api<Activity & { message?: string }>(`/activities/${activityId}`).then((r) => {
+      if (left) return;
+      if (r.ok) setActivity(r.data);
+      else setSheetError(r.status === 404 ? "ไม่พบกิจกรรมนี้ กรุณาเลือกกิจกรรมจากรายการ" : r.data?.message ?? "โหลดกิจกรรมไม่สำเร็จ กรุณารีเฟรชหน้านี้");
+    }).catch(() => !left && setSheetError("เชื่อมต่อระบบไม่ได้ กรุณารีเฟรชหน้านี้"));
+    return () => { left = true; };
   }, [activityId]);
 
   async function loadSheet() {
-    const r = await api<AttendanceSheet & { message?: string }>(`/activities/${activityId}/attendance?day=${day}`);
+    const key = `${activityId} ${day}`;
+    onScreen.current = key;
+    const r = await api<AttendanceSheet & { message?: string }>(`/activities/${activityId}/attendance?day=${day}`).catch(() => null);
+    if (onScreen.current !== key) return;
+    if (!r) return setSheetError("เชื่อมต่อระบบไม่ได้ กรุณารีเฟรชหน้านี้");
     if (!r.ok) {
       setSheetError(r.data?.message ?? "โหลดใบบันทึกไม่สำเร็จ กรุณาลองใหม่");
       return setSheet(null);
@@ -75,6 +89,8 @@ export default function AttendancePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSheet(null);
     setSheetError("");
+    setNotice(null);
+    onScreen.current = "";
     if (activity && day) loadSheet();
   }, [activity, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,34 +101,48 @@ export default function AttendancePage() {
     const errors = check(d, sheet!);
     if (d.editing && !d.reason.trim()) errors.reason = "กรุณาระบุเหตุผลก่อนบันทึกการแก้ไข";
     if (Object.keys(errors).length) { set(row.studentRef, { errors }); return false; }
+    const key = onScreen.current;
+    const entry = { attended: d.attended === "yes", evidence: d.evidence.trim(), hours: sheet!.countsHours ? Number(d.hours) : 0 };
     set(row.studentRef, { saving: true, errors: {} });
     const r = await api<{ message?: string; errors?: Record<string, string> }>(`/activities/${activityId}/attendance/${day}/${row.studentRef}`, {
       method: "PUT",
-      body: JSON.stringify({ attended: d.attended === "yes", evidence: d.evidence, hours: sheet!.countsHours ? Number(d.hours) : 0, reason: d.reason }),
-    });
-    set(row.studentRef, { saving: false, errors: r.ok ? {} : r.data?.errors ?? { form: r.data?.message ?? "บันทึกไม่สำเร็จ" } });
-    return r.ok;
+      body: JSON.stringify({ ...entry, reason: d.reason }),
+    }).catch(() => null);
+    if (onScreen.current !== key) return !!r?.ok;
+    if (!r?.ok) {
+      set(row.studentRef, { saving: false, errors: r?.data?.errors ?? { form: r ? r.data?.message ?? "บันทึกไม่สำเร็จ" : "เชื่อมต่อระบบไม่ได้ ข้อมูลที่กรอกยังอยู่ กรุณากดบันทึกอีกครั้ง" } });
+      return false;
+    }
+    // Only this row changes: loading the whole sheet again would clear what is typed in the other rows
+    const saved: AttendanceRow = { ...row, ...entry, status: "verified", source: "manual" };
+    setSheet((s) => s && { ...s, rows: s.rows.map((x) => (x.studentRef === row.studentRef ? saved : x)) });
+    set(row.studentRef, draftOf(saved));
+    return true;
   }
 
   async function saveOne(row: AttendanceRow) {
-    if (await save(row)) {
-      setNotice({ tone: "ok", title: `บันทึกและยืนยันแล้ว: ${row.displayName}` });
-      loadSheet();
-    }
+    setNotice(null);
+    if (await save(row)) setNotice({ tone: "ok", title: `บันทึกและยืนยันแล้ว: ${row.displayName}` });
   }
 
   const pending = sheet?.rows.filter((r) => r.status === "pending") ?? [];
   const ready = pending.filter((r) => r.studentRef !== account.ref && drafts[r.studentRef] && !Object.keys(check(drafts[r.studentRef], sheet!)).length);
   async function saveAllReady() {
+    const key = onScreen.current;
     let n = 0;
+    setNotice(null);
+    setSavingAll(true);
     for (const r of ready) if (await save(r)) n++;
-    setNotice({ tone: "ok", title: `บันทึกและยืนยันแล้ว ${n} แถว` });
-    loadSheet();
+    setSavingAll(false);
+    if (onScreen.current !== key) return;
+    const failed = ready.length - n;
+    setNotice(failed ? { tone: "no", title: `บันทึกไม่สำเร็จ ${failed} แถว${n ? ` · บันทึกแล้ว ${n} แถว` : ""} ข้อมูลที่กรอกยังอยู่ ดูสาเหตุในแต่ละแถว` } : { tone: "ok", title: `บันทึกและยืนยันแล้ว ${n} แถว` });
   }
 
   const shown = useMemo(() => (sheet?.rows ?? []).filter((r) => !q || `${r.studentRef} ${r.displayName}`.includes(q.trim())), [sheet, q]);
   const dayIndex = activity?.days.findIndex((d) => d.day === day) ?? -1;
 
+  if (mine === null && sheetError) return <Alert tone="no" title={sheetError} />;
   if (mine === null) return <p className="text-muted-foreground">กำลังโหลด…</p>;
   if (mine.length === 0) return <Card className="p-8 text-center text-muted-foreground">ยังไม่มีกิจกรรมที่คุณรับผิดชอบหรือได้รับมอบสิทธิ์ให้บันทึก</Card>;
 
@@ -123,6 +153,7 @@ export default function AttendancePage() {
         <div className="flex min-w-64 flex-1 flex-col gap-1.5">
           <Label htmlFor="act">กิจกรรม</Label>
           <select id="act" className={selectClass} value={activityId} onChange={(e) => go({ activity: e.target.value })}>
+            {activityId && !mine.some((a) => String(a.id) === activityId) && <option value={activityId}>— เลือกกิจกรรม —</option>}
             {mine.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatRange(a.firstDay, a.lastDay)})</option>)}
           </select>
         </div>
@@ -214,7 +245,7 @@ export default function AttendancePage() {
                         </td>
                         <td className="py-2">
                           {own ? <span className="text-muted-foreground">ให้ผู้จัดหรือผู้บันทึกคนอื่นบันทึกให้คุณ</span> : row.status === "pending" ? (
-                            <Button size="sm" onClick={() => saveOne(row)} disabled={d.saving}>บันทึกและยืนยัน<span className="sr-only"> {row.displayName}</span></Button>
+                            <Button size="sm" onClick={() => saveOne(row)} disabled={d.saving || savingAll}>บันทึกและยืนยัน<span className="sr-only"> {row.displayName}</span></Button>
                           ) : (
                             // stays mounted while the drawer is open, so closing the drawer gives focus back here
                             <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => setDrafts((all) => ({ ...Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.editing ? { ...v, editing: false } : v])), [row.studentRef]: { ...all[row.studentRef], editing: true } }))}>แก้ไข<span className="sr-only"> {row.displayName}</span></Button>
@@ -229,7 +260,7 @@ export default function AttendancePage() {
             )}
             <EditDrawer sheet={sheet} drafts={drafts} set={set} reset={(row) => set(row.studentRef, { ...draftOf(row) })} save={saveOne} />
             <div className="mt-4 flex justify-end">
-              <Button onClick={saveAllReady} disabled={!ready.length}>บันทึกและยืนยันทุกแถวที่ครบ ({ready.length})</Button>
+              <Button onClick={saveAllReady} disabled={!ready.length || savingAll}>บันทึกและยืนยันทุกแถวที่ครบ ({ready.length})</Button>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               นับเฉพาะแถวที่มีหลักฐาน{sheet.countsHours ? "และชั่วโมงถูกต้อง" : "และเลือกการเข้าร่วมแล้ว"} แถวที่ยังไม่ครบจะถูกข้ามและยังเป็น “รอตรวจสอบ” ·
