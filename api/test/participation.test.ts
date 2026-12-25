@@ -48,7 +48,7 @@ describe('POST /api/v1/activities/:id/registrations', () => {
     expect((await register(S1, id)).status).toBe(201);
     const again = await register(S1, id);
     expect(again.status).toBe(409);
-    expect(again.body.code).toBe('duplicate');
+    expect(again.body.code).toBe('REGISTRATION_DUPLICATE');
     const got = await get(S1, `/api/v1/activities/${id}`);
     expect(got.body).toMatchObject({ registeredCount: 1, registered: true });
     expect((await get(S2, `/api/v1/activities/${id}`)).body.registered).toBe(false);
@@ -59,14 +59,14 @@ describe('POST /api/v1/activities/:id/registrations', () => {
     await send('T001', 'patch', `/api/v1/activities/${id}/registration`, { open: false });
     const res = await register(S1, id);
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe('closed');
+    expect(res.body.code).toBe('REGISTRATION_CLOSED');
   });
 
   it('never goes over capacity, even when requests arrive together (FR02.07, ADR-02)', async () => {
     const id = await activity({ capacity: 1 });
     const results = await Promise.all([register(S1, id), register(S2, id)]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
-    expect(results.find((r) => r.status === 409)!.body.code).toBe('full');
+    expect(results.find((r) => r.status === 409)!.body.code).toBe('REGISTRATION_FULL');
     expect((await get(S1, `/api/v1/activities/${id}`)).body.registeredCount).toBe(1);
   });
 
@@ -76,7 +76,7 @@ describe('POST /api/v1/activities/:id/registrations', () => {
     await db.query('DELETE FROM accounts WHERE ref = $1', [S2]); // signed in, then removed by a re-import
     const res = await register(S2, id);
     expect(res.status).toBe(422);
-    expect(res.body.code).toBe('student_not_found');
+    expect(res.body.code).toBe('STUDENT_NOT_FOUND');
     await db.query(`INSERT INTO accounts (ref, display_name, role, password_hash) SELECT $1, 'สมหญิง ขยัน', 'student', password_hash FROM accounts WHERE ref = $2`, [S2, S1]);
   });
 
@@ -145,6 +145,7 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     const noReason = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4 });
     expect(noReason.status).toBe(400);
     expect(noReason.body.errors.reason).toBeTruthy();
+    expect(noReason.body.code).toBe('REASON_REQUIRED');
     const tooLong = await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 4, reason: 'ก'.repeat(501) });
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.errors.reason).toBe('ไม่เกิน 500 ตัวอักษร');
@@ -182,6 +183,18 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     expect((await get('T001', `/api/v1/activities/${id}/attendance?day=2027-01-17`)).body.rows[0].hours).toBe(3);
   });
 
+  it('refuses a capacity below the number already registered, and leaves the activity as it was', async () => {
+    const id = await activity({ capacity: 5 });
+    await register(S1, id);
+    await register(S2, id);
+    const act = (await get('T001', `/api/v1/activities/${id}`)).body;
+    const res = await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, name: 'ชื่อใหม่', capacity: 1 });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR', errors: { capacity: expect.stringContaining('2 คน') } });
+    expect((await get('T001', `/api/v1/activities/${id}`)).body).toMatchObject({ name: act.name, capacity: 5 });
+    expect((await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, capacity: 2 })).status).toBe(200);
+  });
+
   it('counts registrations and pending rows on my activities', async () => {
     const id = await activity();
     await register(S1, id);
@@ -189,6 +202,26 @@ describe('attendance and hours per activity day (FR03, CR-5)', () => {
     await record('T001', id, '2027-01-16', S1, { attended: true, evidence: 'ใบลงชื่อ', hours: 6 });
     const list = await get('T001', '/api/v1/activities?mine=1');
     expect(list.body[0]).toMatchObject({ registeredCount: 2, pendingCount: 3 });
+  });
+});
+
+describe('error codes (openapi.yaml)', () => {
+  it('sends the code the design names for each refusal', async () => {
+    const id = await activity();
+    await register(S1, id);
+    const body = { attended: true, evidence: 'ใบลงชื่อ', hours: 3 };
+    await record('T001', id, '2027-01-17', S1, body);
+    const act = (await get('T001', `/api/v1/activities/${id}`)).body;
+    const login = (data: object, origin = ORIGIN) => request(app).post('/api/v1/auth/login').set('Origin', origin).send(data);
+    expect((await request(app).get('/api/v1/activities')).body.code).toBe('UNAUTHENTICATED');
+    expect((await login({ ref: S1, password: 'wrong' })).body.code).toBe('INVALID_CREDENTIALS');
+    expect((await login({}, 'http://evil.example')).body.code).toBe('ORIGIN_NOT_ALLOWED');
+    expect((await register('T001', id)).body.code).toBe('FORBIDDEN');
+    expect((await record('T002', id, '2027-01-16', S1, body)).body.code).toBe('FORBIDDEN');
+    expect((await register(S1, 999999)).body.code).toBe('NOT_FOUND');
+    expect((await record('T001', id, '2027-01-17', S1, { ...body, hours: 4 })).body.code).toBe('VALIDATION_ERROR');
+    expect((await record('T001', id, '2027-01-17', S2, body)).body.code).toBe('NOT_REGISTERED');
+    expect((await send('T001', 'put', `/api/v1/activities/${id}`, { ...act, days: [act.days[0]] })).body.code).toBe('DAY_HAS_ATTENDANCE');
   });
 });
 

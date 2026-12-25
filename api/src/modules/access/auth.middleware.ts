@@ -7,7 +7,7 @@ import type { AuthService } from './auth.service.js';
 export function requireAuth(auth: AuthService): RequestHandler {
   return async (req, res, next) => {
     const account = await auth.verify(req.cookies?.[SESSION_COOKIE] ?? '');
-    if (!account) return res.status(401).json({ message: 'กรุณาเข้าสู่ระบบ' });
+    if (!account) return res.status(401).json({ code: 'UNAUTHENTICATED', message: 'กรุณาเข้าสู่ระบบ' });
     res.locals.account = account;
     next();
   };
@@ -15,7 +15,7 @@ export function requireAuth(auth: AuthService): RequestHandler {
 
 export function requireRole(role: Role): RequestHandler {
   return (_req, res, next) => {
-    if ((res.locals.account as Account).role !== role) return res.status(403).json({ message: 'ไม่มีสิทธิ์ทำรายการนี้' });
+    if ((res.locals.account as Account).role !== role) return res.status(403).json({ code: 'FORBIDDEN', message: 'ไม่มีสิทธิ์ทำรายการนี้' });
     next();
   };
 }
